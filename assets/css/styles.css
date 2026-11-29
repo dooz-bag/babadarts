@@ -1812,6 +1812,25 @@ body.lightbox-locked { overflow: hidden; }
   padding: 2px 7px;
   border-radius: 4px;
 }
+
+/* Round one of the playoffs: still a knockout match, but the long way round.
+   Deliberately plain — no crown, no glow, no violet — so it reads as a
+   footnote next to the quarter-final and beyond. */
+.early-pill, .early-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-head);
+  font-size: 0.74rem;
+  letter-spacing: 0.03em;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--panel-2);
+  border: 1px solid var(--line-2);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
 .glimpse-comp-tag {
   display: inline-flex;
   align-items: center;

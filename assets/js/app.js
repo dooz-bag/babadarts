@@ -380,7 +380,9 @@
 
     var metaTags = "";
     if (row.roundLabel) {
-      metaTags += '<span class="regal-tag">👑 ' + U.esc(row.roundLabel) + '</span>';
+      var tagCls = row.roundTier === "early" ? "early-tag" : "regal-tag";
+      var tagIcon = row.roundTier === "early" ? "" : "👑 ";
+      metaTags += '<span class="' + tagCls + '">' + tagIcon + U.esc(row.roundLabel) + '</span>';
     } else if (row.competition) {
       metaTags += '<span class="glimpse-comp-tag">' + U.esc(row.competition) + '</span>';
     }

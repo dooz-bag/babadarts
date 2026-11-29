@@ -96,16 +96,16 @@
       legs += ' <span class="leg-pill forfeit-pill" style="color:#f59e0b;border-color:rgba(245,158,11,0.35)">Forfeit (0\u20132)</span>';
     }
 
-    var round = String(m.round || "").trim().toLowerCase();
-    var isPlayoff = /quarter|qf|semi|sf|final|fn|playoff/.test(round) || /playoff/.test(String(m.competition || "").toLowerCase());
-    var roundLabel = "";
-    if (/final|fn/.test(round)) roundLabel = "Playoff Final";
-    else if (/semi|sf/.test(round)) roundLabel = "Playoff Semi-Final";
-    else if (/quarter|qf/.test(round)) roundLabel = "Playoff Quarter-Final";
-    else if (isPlayoff) roundLabel = "Playoffs";
+    var badge = D.roundBadge(m.round);
+    var isPlayoff = !!badge.tier || /playoff/.test(String(m.competition || "").toLowerCase());
 
-    if (roundLabel) {
-      legs = '<span class="leg-pill regal-pill">👑 ' + roundLabel + '</span> ' + legs;
+    if (badge.label) {
+      /* The final, semis and quarters get the full regal pill. Round one is
+         still a playoff match, but it's the long way round — so it gets a
+         quieter, unglamorous version rather than competing with the final. */
+      var pillCls = badge.tier === "early" ? "leg-pill early-pill" : "leg-pill regal-pill";
+      var icon = badge.tier === "early" ? "" : "👑 ";
+      legs = '<span class="' + pillCls + '">' + icon + U.esc(badge.label) + '</span> ' + legs;
     }
 
     return '<div class="result-row' + (isPlayoff ? ' is-playoff' : '') + '">' +

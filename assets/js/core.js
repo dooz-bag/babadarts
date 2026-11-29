@@ -399,12 +399,8 @@
       });
 
       var round = String(m.round || "").trim().toLowerCase();
-      var isPlayoff = /quarter|qf|semi|sf|final|fn|playoff/.test(round) || /playoff/.test(String(m.competition || "").toLowerCase());
-      var roundLabel = "";
-      if (/final|fn/.test(round)) roundLabel = "Playoff Final";
-      else if (/semi|sf/.test(round)) roundLabel = "Playoff Semi-Final";
-      else if (/quarter|qf/.test(round)) roundLabel = "Playoff Quarter-Final";
-      else if (isPlayoff) roundLabel = "Playoff Match";
+      var badge = D.roundBadge(m.round);
+      var isPlayoff = !!badge.tier || /playoff/.test(String(m.competition || "").toLowerCase());
 
       return {
         opponent: D.player(oppId),
@@ -414,7 +410,8 @@
         date: m.date,
         competition: m.competition || "",
         round: round,
-        roundLabel: roundLabel,
+        roundLabel: badge.label,
+        roundTier: badge.tier,
         isPlayoff: isPlayoff,
         legs: legDetails,
         rawLegs: m.legs || [],
@@ -1048,6 +1045,26 @@
     var m = v.match(/^r(?:ound)?(?:of)?(\d+)$/);
     if (m) return "R" + m[1];
     return v.toUpperCase();
+  };
+
+  /* The badge a knockout result wears in the result lists. Returns
+     { key, label, tier } where tier drives the styling: "final", "semi" and
+     "quarter" get the full regal treatment, "early" gets a deliberately
+     quieter one, and "" means it isn't a knockout match at all.
+
+     Built on roundKey rather than a chain of regexes, because "semi-final"
+     and "quarter-final" both contain "final" and used to be labelled
+     "Playoff Final" as a result. */
+  D.roundBadge = function (round) {
+    var key = D.roundKey(round);
+    if (!key) return { key: "", label: "", tier: "" };
+    if (key === "F") return { key: key, label: "Playoff Final", tier: "final" };
+    if (key === "SF") return { key: key, label: "Playoff Semi-Final", tier: "semi" };
+    if (key === "QF") return { key: key, label: "Playoff Quarter-Final", tier: "quarter" };
+    if (/^R\d+$/.test(key)) {
+      return { key: key, label: "Playoff " + roundNameForCode(key), tier: "early" };
+    }
+    return { key: key, label: "Playoffs", tier: "early" };
   };
 
   /* Picks the right format string from config for a given round. */
