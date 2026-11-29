@@ -1035,6 +1035,21 @@
     return "R" + Math.pow(2, fromEnd);
   }
 
+  /* Normalises a round tag so "QF", "qf", "Quarter-finals" and "quarter"
+     all compare equal. The submit form writes the short code, but rows
+     hand-entered into the sheet tend to use the long name. */
+  D.roundKey = function (s) {
+    var v = String(s || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!v) return "";
+    if (v === "f" || v === "fn" || v === "final" || v === "finals") return "F";
+    if (v === "sf" || v === "semi" || v === "semis" || v === "semifinal" || v === "semifinals") return "SF";
+    if (v === "qf" || v === "quarter" || v === "quarters" || v === "quarterfinal" || v === "quarterfinals") return "QF";
+    if (v === "r1" || v === "round1" || v === "roundone" || v === "firstround") return "R1";
+    var m = v.match(/^r(?:ound)?(?:of)?(\d+)$/);
+    if (m) return "R" + m[1];
+    return v.toUpperCase();
+  };
+
   /* Picks the right format string from config for a given round. */
   function roundFormat(roundIndex, totalRounds) {
     var f = D.config.rules.playoffFormats || {};
@@ -1072,18 +1087,28 @@
       return { label: s.label, name: s.name, id: s.id, flag: s.flag, outlook: s.outlook };
     }
 
-    /* Fill in a round's results from the match list, if we have one. */
+    /* Fill in a round's results from the match list, if we have one.
+       `lookup(homeId, awayId, roundCode)` is round-aware: the same two
+       players can meet in round one and again in the final, and the result
+       that belongs to *this* round is the one that counts. */
     function resolveRound(r) {
       if (!lookup) return;
+      var code = r.ties.length ? String(r.ties[0].id).split("-")[0] : "";
       r.ties.forEach(function (tie) {
         if (tie.kind !== "tie" || !tie.home || !tie.away) return;
         if (!tie.home.id || !tie.away.id) return;
-        var m = lookup(tie.home.id, tie.away.id);
+        var m = lookup(tie.home.id, tie.away.id, code);
         if (!m) return;
         var s = D.legScore(m);
         tie.match = m;
-        tie.home.score = s.a;
-        tie.away.score = s.b;
+
+        /* legScore counts legs for m.a and m.b, but the sheet row may list
+           the players the other way round from the bracket. Orient the
+           score to the tie's own sides before using it, or the winner comes
+           out inverted whenever the two orders disagree. */
+        var homeIsA = (m.a === tie.home.id);
+        tie.home.score = homeIsA ? s.a : s.b;
+        tie.away.score = homeIsA ? s.b : s.a;
 
         /* A bubble per leg, in the order they were played, so a 3–2 that
            went ●○●○● reads as exactly that rather than "three wins". Each
@@ -1092,8 +1117,8 @@
         tie.home.legs = legs.map(function (l) { return l.winner === tie.home.id; });
         tie.away.legs = legs.map(function (l) { return l.winner === tie.away.id; });
 
-        if (s.a > s.b) { tie.home.won = true; tie.winner = tie.home; }
-        else if (s.b > s.a) { tie.away.won = true; tie.winner = tie.away; }
+        if (tie.home.score > tie.away.score) { tie.home.won = true; tie.winner = tie.home; }
+        else if (tie.away.score > tie.home.score) { tie.away.won = true; tie.winner = tie.away; }
       });
     }
 
@@ -1221,12 +1246,23 @@
       : D.playoffShape();
     var matches = D.playoffMatches();
 
-    function lookup(a, b) {
+    /* Round-aware, and newest-first. A pair can meet twice in a season — the
+       same two players in round one and again in the final — so a result is
+       only a candidate for the round it was tagged with. Rows with no round
+       tag stay eligible for any round, which keeps hand-entered results
+       working. Newest-first means a corrected re-submission wins over the
+       original. */
+    function lookup(a, b, code) {
+      var want = D.roundKey(code);
+      var best = null;
       for (var i = 0; i < matches.length; i++) {
         var m = matches[i];
-        if ((m.a === a && m.b === b) || (m.a === b && m.b === a)) return m;
+        if (!((m.a === a && m.b === b) || (m.a === b && m.b === a))) continue;
+        var got = D.roundKey(m.round);
+        if (got && want && got !== want) continue;
+        if (!best || String(m.date || "") >= String(best.date || "")) best = m;
       }
-      return null;
+      return best;
     }
 
     return buildBracket(seeds, shape, lookup);
@@ -1287,12 +1323,17 @@
     });
     var matches = D.tournamentMatches();
 
-    function lookup(a, b) {
+    function lookup(a, b, code) {
+      var want = D.roundKey(code);
+      var best = null;
       for (var i = 0; i < matches.length; i++) {
         var m = matches[i];
-        if ((m.a === a && m.b === b) || (m.a === b && m.b === a)) return m;
+        if (!((m.a === a && m.b === b) || (m.a === b && m.b === a))) continue;
+        var got = D.roundKey(m.round);
+        if (got && want && got !== want) continue;
+        if (!best || String(m.date || "") >= String(best.date || "")) best = m;
       }
-      return null;
+      return best;
     }
 
     return buildBracket(seeds, shape, lookup);
