@@ -422,6 +422,15 @@
       ? '<strong>' + rec.won + 'W\u2013' + rec.lost + 'L</strong> \u00b7 ' +
         rec.legsFor + '\u2013' + rec.legsAgainst + ' legs'
       : 'No matches played yet';
+
+    /* Knockout results are listed here but kept out of the headline record,
+       because the league table only counts league matches and the two
+       numbers would otherwise disagree. */
+    if (rec.playoffWon || rec.playoffLost) {
+      recordLine += ' \u00b7 <span class="muted">playoffs ' +
+        rec.playoffWon + '\u2013' + rec.playoffLost + '</span>';
+    }
+
     var prefix = isCareer ? 'All-Time Career \u00b7 ' : (p.group && p.group !== "?" ? 'Group ' + U.esc(p.group) + ' \u00b7 ' : '');
     var sub = prefix + recordLine;
 

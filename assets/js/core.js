@@ -247,6 +247,30 @@
     });
   };
 
+  /* This season's league matches plus this season's playoff matches, newest
+     first. Playoff results live in the History tab rather than the Matches
+     tab, so sortedMatches() alone never sees them — which is right for the
+     league table, but wrong for a player's own match history. Deduped in
+     case a playoff row was entered in the Matches tab instead. */
+  D.seasonMatchesEver = function () {
+    var list = D.sortedMatches().slice();
+    var seen = {};
+    list.forEach(function (m) {
+      seen[[m.a, m.b, m.date, m.round || ""].join("|")] = true;
+    });
+    D.playoffMatches().forEach(function (m) {
+      var k = [m.a, m.b, m.date, m.round || ""].join("|");
+      if (seen[k]) return;
+      seen[k] = true;
+      list.push(m);
+    });
+    return list.sort(function (x, y) {
+      if (x.isUnplayedForfeit && !y.isUnplayedForfeit) return 1;
+      if (!x.isUnplayedForfeit && y.isUnplayedForfeit) return -1;
+      return x.date < y.date ? 1 : x.date > y.date ? -1 : 0;
+    });
+  };
+
   // Groups matches into play nights: [{ date, matches:[...] }, ...] newest first
   D.matchNights = function () {
     var map = {}, order = [];
@@ -367,10 +391,14 @@
   // all logged matches across career (careerMode = true).
   D.playerMatches = function (pid, careerMode) {
     var player = D.player(pid);
-    var pool = careerMode ? D.allMatchesEver() : D.sortedMatches();
+    var pool = careerMode ? D.allMatchesEver() : D.seasonMatchesEver();
     var matches = pool.filter(function (m) { return m.a === pid || m.b === pid; });
     var playedIds = {};
     var legsFor = 0, legsAgainst = 0, won = 0, lost = 0;
+    // League and playoff records are counted separately: the league record
+    // is what the table shows, so folding knockout results into it would
+    // make the two disagree.
+    var leagueWon = 0, leagueLost = 0, playoffWon = 0, playoffLost = 0;
 
     var completed = matches.map(function (m) {
       var isA = m.a === pid;
@@ -401,6 +429,9 @@
       var round = String(m.round || "").trim().toLowerCase();
       var badge = D.roundBadge(m.round);
       var isPlayoff = !!badge.tier || /playoff/.test(String(m.competition || "").toLowerCase());
+
+      if (isPlayoff) { if (win) playoffWon++; else playoffLost++; }
+      else { if (win) leagueWon++; else leagueLost++; }
 
       return {
         opponent: D.player(oppId),
@@ -439,7 +470,11 @@
       isCareer: !!careerMode,
       completed: completed,
       upcoming: upcoming,
-      record: { won: won, lost: lost, legsFor: legsFor, legsAgainst: legsAgainst, played: completed.length }
+      record: {
+        won: won, lost: lost, legsFor: legsFor, legsAgainst: legsAgainst, played: completed.length,
+        leagueWon: leagueWon, leagueLost: leagueLost,
+        playoffWon: playoffWon, playoffLost: playoffLost
+      }
     };
   };
 
