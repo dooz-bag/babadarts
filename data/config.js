@@ -224,6 +224,22 @@ DATSU.config = {
     ]
   },
 
+  /* ---- SIGN UP (optional — see docs/SIGNUPS.md) -----------------------
+     A page for prospective players to put their hand up. It is deliberately
+     not in the nav: reach it at signup.html and share the link with whoever
+     needs it. Nothing links to it, so it stays invisible until you decide
+     otherwise.
+
+     submitUrl   the same Apps Script "Web app" URL as the photos form. The
+                 script writes to a "Signups" tab. Leave it blank and the
+                 page shows a friendly "not open yet" card instead of a form.
+     maxUploadMb how big an avatar can be before the browser shrinks it.
+                 Avatars are resized to 400px, so this is only a sanity cap. */
+  signup: {
+    submitUrl: "https://script.google.com/macros/s/AKfycbzJSFdt1xyYcXBLhe-2tjqFTb0BZKbgyd-YhlRN56wc6ictP6-FLxSC1KGPPHUohIUz5A/exec",
+    maxUploadMb: 8
+  },
+
   /* ---- SUBMIT A RESULT (optional — see docs/SUBMIT-RESULTS.md) --------
      Lets anyone with the passcode log a result from their phone at the
      bar (submit.html) instead of editing data/matches.js by hand. It

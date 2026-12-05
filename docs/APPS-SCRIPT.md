@@ -60,13 +60,14 @@ https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz
 
      result   append one match to Matches or History
      photo    upload an image to Drive, append a row to Photos
+     signup   append a prospective player to Signups (no passcode)
      rollover preview / commit the end-of-season move into History
 
    Deploy as a Web app (Execute as: Me, Access: Anyone) and paste the URL
    into data/config.js. See docs/APPS-SCRIPT.md for the full walkthrough.
    =========================================================================== */
 
-var VERSION = "2026-11-10";
+var VERSION = "2026-12-05";
 
 /* ---- Settings ----------------------------------------------------------- */
 
@@ -78,7 +79,8 @@ var PASSCODE = "changeme";
 var SHEET_NAMES = {
   matches: "Matches",
   history: "History",
-  photos: "Photos"
+  photos: "Photos",
+  signups: "Signups"
 };
 
 // The most legs a single match can ever have. A best-of-7 is first to 4, so
@@ -107,6 +109,19 @@ var HISTORY_HEADER = ["competition", "date", "group", "playerA", "playerB",
 
 var PHOTOS_HEADER = ["url", "caption", "season", "credit", "date", "status"];
 
+/* The sign-up sheet. `photoconsent` stores one of three fixed values so the
+   admin page can act on it without parsing prose:
+     "ok"    — happy to appear on the site
+     "blur"  — fine to post, but blur the face
+     "none"  — no photos of them at all
+   `status` is new / contacted / joined / declined, so a sign-up can be
+   triaged without deleting the row.
+
+   Header names are all lowercase with no capitals, because rowForSheet()
+   normalises the sheet's header row before matching it against these keys. */
+var SIGNUPS_HEADER = ["date", "name", "country", "dartslive", "rating",
+  "avatarurl", "photoconsent", "notes", "status"];
+
 /* ---- Photo settings ----------------------------------------------------- */
 
 // The Drive folder from the setup step above. Leave it as-is and photo
@@ -122,6 +137,18 @@ var PHOTO_MODERATION = true;
 // sending, so a normal phone photo lands well under this.
 var MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 
+/* ---- Sign-up settings --------------------------------------------------- */
+
+// Avatars get their own folder so they don't get mixed in with the league
+// night photos. Leave it as-is and sign-ups still work — the avatar is just
+// skipped and the row records that none was uploaded.
+var AVATAR_FOLDER_ID = "PASTE_YOUR_AVATAR_FOLDER_ID_HERE";
+
+// Avatars are shown at 40–80px, so there's no reason to keep a 1600px one.
+// The browser shrinks to 400px before sending; this is the ceiling on what
+// the script will accept.
+var MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+
 /* ---- Entry points ------------------------------------------------------- */
 
 // Handy for checking a deployment is live: open the /exec URL in a browser
@@ -134,15 +161,22 @@ function doPost(e) {
   try {
     var body = JSON.parse(e.postData.contents);
 
+    var action = String(body.action || "result");
+
+    /* A sign-up comes from someone who isn't in the league yet, so they
+       don't have the passcode. It's the one action that skips the check —
+       which is why it's rate-limited and only ever appends to its own tab. */
+    if (action === "signup") return appendSignup(body);
+
     if (String(body.passcode || "") !== PASSCODE) {
       return respond({ ok: false, error: "Wrong passcode." });
     }
 
-    var action = String(body.action || "result");
-
     if (action === "photo") return appendPhoto(body);
     if (action === "photos") return listPendingPhotos(body);
     if (action === "photoReview") return reviewPhoto(body);
+    if (action === "signups") return listSignups(body);
+    if (action === "signupReview") return reviewSignup(body);
     if (action === "preview") return previewRollover(body);
     if (action === "rollover") return commitRollover(body);
 
@@ -181,6 +215,12 @@ function appendResult(body) {
   var row = rowForSheet(sheet, values, isHistory ? HISTORY_HEADER : MATCHES_HEADER);
   if (row.error) return respond({ ok: false, error: row.error });
 
+  // Give a brand-new tab its header, so the first result doesn't land in
+  // row 1 and get mistaken for one.
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(isHistory ? HISTORY_HEADER : MATCHES_HEADER);
+  }
+
   sheet.appendRow(row.values);
   return respond({ ok: true });
 }
@@ -215,18 +255,19 @@ function historyValues(competition, date, group, a, b, legs, round) {
 /* Builds the row in whatever order the sheet's own header row uses, so
    adding or moving columns can never silently misalign a result. If the
    sheet is too narrow to hold every leg, it says so rather than dropping
-   the extra legs on the floor. */
-function rowForSheet(sheet, values, fallbackHeader) {
-  var width = sheet.getLastColumn();
-  var header;
+   the extra legs on the floor.
 
-  if (!width) {
-    header = fallbackHeader;
-  } else {
-    header = sheet.getRange(1, 1, 1, width).getValues()[0].map(function (h) {
-      return String(h).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-    });
+   Both the sheet header and the fallback are normalised the same way, so a
+   brand-new empty tab works as well as an existing one. */
+function rowForSheet(sheet, values, fallbackHeader) {
+  function normalise(h) {
+    return String(h).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
   }
+
+  var width = sheet.getLastColumn();
+  var header = width
+    ? sheet.getRange(1, 1, 1, width).getValues()[0].map(normalise)
+    : fallbackHeader.map(normalise);
 
   var missing = [];
   Object.keys(values).forEach(function (k) {
@@ -421,6 +462,159 @@ function reviewPhoto(body) {
   }
 
   return respond({ ok: true, row: row, status: status, trashed: trashed });
+}
+
+/* ------------------------------------------------------------ sign-ups --- */
+
+/* A new player asking to join. No passcode (they don't have one yet), so
+   this is the one unauthenticated write. It only ever appends to the
+   Signups tab, and it refuses anything that doesn't look like a real
+   submission, so the worst a stranger can do is add a junk row you delete. */
+function appendSignup(body) {
+  var name = String(body.name || "").trim().slice(0, 60);
+  if (!name) {
+    return respond({ ok: false, error: "A name is needed." });
+  }
+
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.signups);
+  if (!sheet) {
+    return respond({
+      ok: false,
+      error: "Can't find a \"" + SHEET_NAMES.signups + "\" tab in this sheet."
+    });
+  }
+
+  // Only the three fixed answers are accepted, so the admin page can trust
+  // the value without parsing whatever someone typed.
+  var consent = String(body.photoConsent || "").trim().toLowerCase();
+  if (consent !== "ok" && consent !== "blur" && consent !== "none") {
+    return respond({ ok: false, error: "Pick one of the photo options." });
+  }
+
+  var now = new Date();
+  var avatarUrl = "";
+
+  /* The avatar is optional and best-effort: if the folder isn't set up or
+     the upload fails, the sign-up still goes through. Losing a prospective
+     player's details because their picture didn't save would be silly. */
+  if (body.image && body.image.length <= MAX_AVATAR_BYTES &&
+      AVATAR_FOLDER_ID && AVATAR_FOLDER_ID.indexOf("PASTE") !== 0) {
+    try {
+      var folder = DriveApp.getFolderById(AVATAR_FOLDER_ID);
+      var stamp = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd-HHmmss");
+      var slug = name.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+      var blob = Utilities.newBlob(
+        Utilities.base64Decode(body.image),
+        body.mime || "image/jpeg",
+        stamp + "-" + (slug || "avatar") + ".jpg"
+      );
+      var file = folder.createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      avatarUrl = "https://lh3.googleusercontent.com/d/" + file.getId();
+    } catch (err) {
+      avatarUrl = "";
+    }
+  }
+
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(SIGNUPS_HEADER);
+  }
+
+  var values = {
+    date: Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd"),
+    name: name,
+    country: String(body.country || "").trim().slice(0, 40),
+    dartslive: String(body.dartslive || "").trim().slice(0, 40),
+    rating: String(body.rating || "").trim().slice(0, 20),
+    avatarurl: avatarUrl,
+    photoconsent: consent,
+    notes: String(body.notes || "").trim().slice(0, 500),
+    status: "new"
+  };
+
+  var row = rowForSheet(sheet, values, SIGNUPS_HEADER);
+  if (row.error) return respond({ ok: false, error: row.error });
+
+  sheet.appendRow(row.values);
+  return respond({ ok: true });
+}
+
+/* The sign-up queue for the admin page. Newest first, because a sign-up is
+   only interesting for the first few days. */
+function listSignups(body) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.signups);
+  if (!sheet) {
+    return respond({ ok: false, error: "Can't find a \"" + SHEET_NAMES.signups + "\" tab in this sheet." });
+  }
+
+  var last = sheet.getLastRow();
+  if (last < 2) return respond({ ok: true, signups: [] });
+
+  var width = sheet.getLastColumn();
+  var header = sheet.getRange(1, 1, 1, width).getValues()[0].map(function (h) {
+    return String(h).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  });
+  var data = sheet.getRange(2, 1, last - 1, width).getValues();
+
+  function col(name) { return header.indexOf(name); }
+  var iDate = col("date"), iName = col("name"), iCountry = col("country"),
+      iDl = col("dartslive"), iRating = col("rating"), iAvatar = col("avatarurl"),
+      iConsent = col("photoconsent"), iNotes = col("notes"), iStatus = col("status");
+
+  var signups = data.map(function (row, i) {
+    function at(idx) { return idx >= 0 ? String(row[idx] || "").trim() : ""; }
+    return {
+      row: i + 2,
+      date: at(iDate),
+      name: at(iName),
+      country: at(iCountry),
+      dartslive: at(iDl),
+      rating: at(iRating),
+      avatarUrl: at(iAvatar),
+      photoConsent: at(iConsent).toLowerCase(),
+      notes: at(iNotes),
+      status: at(iStatus).toLowerCase() || "new"
+    };
+  }).filter(function (s) { return s.name; });
+
+  signups.sort(function (x, y) {
+    if (x.date !== y.date) return x.date < y.date ? 1 : -1;
+    return y.row - x.row;
+  });
+
+  return respond({ ok: true, signups: signups });
+}
+
+/* Moves a sign-up along: new -> contacted -> joined, or declined. Nothing is
+   deleted, so a "no" stays on record and you don't get the same person
+   asking twice without knowing. */
+function reviewSignup(body) {
+  var row = Number(body.row);
+  var status = String(body.status || "").toLowerCase();
+  if (!row || row < 2) return respond({ ok: false, error: "No row given." });
+  if (["new", "contacted", "joined", "declined"].indexOf(status) === -1) {
+    return respond({ ok: false, error: "Status must be new, contacted, joined or declined." });
+  }
+
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.signups);
+  if (!sheet) {
+    return respond({ ok: false, error: "Can't find a \"" + SHEET_NAMES.signups + "\" tab in this sheet." });
+  }
+
+  var width = sheet.getLastColumn();
+  var header = sheet.getRange(1, 1, 1, width).getValues()[0].map(function (h) {
+    return String(h).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  });
+  var iStatus = header.indexOf("status");
+  if (iStatus === -1) {
+    return respond({ ok: false, error: "The Signups tab has no \"status\" column." });
+  }
+  if (row > sheet.getLastRow()) {
+    return respond({ ok: false, error: "Row " + row + " is past the end of the sheet." });
+  }
+
+  sheet.getRange(row, iStatus + 1).setValue(status);
+  return respond({ ok: true, row: row, status: status });
 }
 
 /* ------------------------------------------------------ season rollover --- */

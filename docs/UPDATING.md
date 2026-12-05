@@ -395,6 +395,34 @@ needs three. So a long final just works, without touching any code.
 Those rows go into the `History` tab tagged with the season id and the round,
 so they never touch the league table. The bracket picks them up automatically.
 
+## 4e. Reviewing sign-ups
+
+If sign-ups are wired up (see [SIGNUPS.md](SIGNUPS.md)), anyone with the
+`signup.html` link can put their hand up for the next season. Each one lands
+in the `Signups` tab.
+
+1. Open `admin.html`.
+2. In the **Review sign-ups** panel, type the league passcode and hit
+   **Load sign-ups**.
+3. Each card shows their avatar (or initials), name, country, DARTSLIVE
+   details, their free-text note, and — most importantly — **their photo
+   consent answer**, colour-coded.
+4. Move them along with **Contacted**, **Joined** or **Declined**.
+
+Nothing is deleted. Marking someone declined keeps them on record so you don't
+get the same person asking twice without knowing.
+
+### The photo consent answer
+
+| Colour | Means | What you must do |
+|---|---|---|
+| Green | Happy to be photographed | Nothing special |
+| Amber | Photos okay, blur the face | Blur their face before posting, or don't post it |
+| Red | No photos at all | Never post a photo of them |
+
+The red one is the one to watch. It's deliberately the loudest thing on the
+card.
+
 ## 5. Adding photos
 
 1. Put the image file in `assets/img/archive/`

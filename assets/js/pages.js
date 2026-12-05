@@ -2566,6 +2566,277 @@
     wirePhotoForm(cfg.submitUrl);
   };
 
+  /* =========================================================== SIGN UP === */
+  /* A page for prospective players, deliberately not in the nav. Reach it at
+     signup.html and share the link. It posts to the Apps Script, which
+     appends to a "Signups" tab — no passcode, because someone who isn't in
+     the league yet doesn't have one.
+
+     The photo question is the interesting bit: three fixed answers rather
+     than a free-text box, so the admin page can act on the answer without
+     anyone having to read prose. "blur" is a real commitment, not a
+     preference — if someone picks it, their face gets blurred or the photo
+     doesn't go up.                                                       */
+
+  var SIGNUP_CONSENT = [
+    {
+      value: "ok",
+      title: "Yeah, that's okay",
+      blurb: "Stick me on the site. I'll try to look like I meant that last throw."
+    },
+    {
+      value: "blur",
+      title: "That's okay, but blur my face",
+      blurb: "Happy to be in the photos, just keep me unidentifiable. Witness protection vibes."
+    },
+    {
+      value: "none",
+      title: "Please don't post any picture of me",
+      blurb: "No photos of me at all. I'm here for the darts, not the camera."
+    }
+  ];
+
+  function signupConsentHtml() {
+    return SIGNUP_CONSENT.map(function (c, i) {
+      return '<label class="consent-option">' +
+        '<input type="radio" name="sf-consent" value="' + U.esc(c.value) + '"' +
+        (i === 0 ? '' : '') + ' />' +
+        '<span class="consent-body">' +
+        '<span class="consent-title">' + U.esc(c.title) + '</span>' +
+        '<span class="consent-blurb">' + U.esc(c.blurb) + '</span>' +
+        '</span>' +
+        '</label>';
+    }).join("");
+  }
+
+  function signupFormHtml() {
+    var cfg = D.config.signup || {};
+    var maxMb = cfg.maxUploadMb || 8;
+
+    return '<div id="signup-form-wrap">' +
+      '<form class="card" id="signup-form" novalidate>' +
+
+      '<div class="field-row">' +
+      '<div class="field">' +
+      '<label for="sf-name">Your name</label>' +
+      '<input type="text" id="sf-name" maxlength="60" required autocomplete="name" ' +
+      'placeholder="Whatever you want us to call you" />' +
+      '</div>' +
+      '<div class="field">' +
+      '<label for="sf-country">Country you want to represent</label>' +
+      '<input type="text" id="sf-country" maxlength="40" autocomplete="country-name" ' +
+      'placeholder="Any of them &mdash; we don\u2019t check" />' +
+      '<p class="muted tiny">Got more than one passport? Pick whichever you\u2019ll ' +
+      'enjoy losing under.</p>' +
+      '</div>' +
+      '</div>' +
+
+      '<div class="field-row">' +
+      '<div class="field">' +
+      '<label for="sf-dartslive">DARTSLIVE name</label>' +
+      '<input type="text" id="sf-dartslive" maxlength="40" ' +
+      'placeholder="The name on the machine" />' +
+      '<p class="muted tiny">So we can find you on the board and, later, ' +
+      'spell it wrong on the website.</p>' +
+      '</div>' +
+      '<div class="field">' +
+      '<label for="sf-rating">Current DARTSLIVE rating</label>' +
+      '<input type="text" id="sf-rating" maxlength="20" inputmode="decimal" ' +
+      'placeholder="e.g. 8.5" />' +
+      '<p class="muted tiny">Roughly is fine. Nobody\u2019s checking, and it ' +
+      'only decides who you play first.</p>' +
+      '</div>' +
+      '</div>' +
+
+      '<div class="field">' +
+      '<label for="sf-avatar">A photo of you <span class="muted">(optional)</span></label>' +
+      '<input type="file" id="sf-avatar" accept="image/*" />' +
+      '<p class="muted tiny">Used for your player card. Up to ' + maxMb + 'MB \u2014 ' +
+      'it gets shrunk in your browser first, so a phone photo is fine. ' +
+      'Skip it if you\u2019d rather not; we\u2019ll use your initials.</p>' +
+      '</div>' +
+
+      '<div class="field">' +
+      '<label>Photos of you on the website</label>' +
+      '<p class="muted tiny" style="margin:-2px 0 10px">We take photos on league nights and ' +
+      'put the good ones on the site. Your call how that works for you.</p>' +
+      '<div class="consent-list">' + signupConsentHtml() + '</div>' +
+      '</div>' +
+
+      '<div class="field">' +
+      '<label for="sf-notes">Anything else? <span class="muted">(optional)</span></label>' +
+      '<textarea id="sf-notes" rows="3" maxlength="500" ' +
+      'placeholder="Nights that suit you, questions, whether you own your own darts\u2026"></textarea>' +
+      '</div>' +
+
+      '<div id="sf-preview" class="photo-preview"></div>' +
+      '<div id="sf-msg"></div>' +
+
+      '<div class="btn-row">' +
+      '<button type="submit" class="btn" id="sf-submit">Count me in</button>' +
+      '</div>' +
+      '</form>' +
+      '</div>';
+  }
+
+  function signupSuccessCardHtml() {
+    return '<div class="card card-accent-good">' +
+      '<h3 class="accent-good">You\u2019re on the list</h3>' +
+      '<p>That\u2019s gone through. We\u2019ll be in touch about the next season \u2014 ' +
+      'probably on LINE, probably at an unreasonable hour.</p>' +
+      '<p class="muted tiny">In the meantime, come down to the HUB and throw some darts. ' +
+      'It\u2019s the fastest way to get to know everyone, and the only way to find out ' +
+      'which of us to avoid on a doubles leg.</p>' +
+      '<div class="btn-row">' +
+      '<a class="btn btn-quiet" href="join.html">How to find us</a>' +
+      '<a class="btn btn-quiet" href="index.html">Back to the home page</a>' +
+      '</div>' +
+      '</div>';
+  }
+
+  function signupSetupCardHtml() {
+    return '<div class="card">' +
+      '<h3>Not open just yet</h3>' +
+      '<p>The sign-up form isn\u2019t wired up at the moment. In the meantime, ' +
+      'the <a href="join.html">join page</a> has everything you need to come and play.</p>' +
+      '</div>';
+  }
+
+  function wireSignupForm(submitUrl) {
+    var form = $("signup-form");
+    if (!form) return;
+
+    var fileInput = $("sf-avatar");
+    var preview = $("sf-preview");
+    var msg = $("sf-msg");
+    var btn = $("sf-submit");
+
+    function showMsg(kind, text) {
+      if (!msg) return;
+      msg.className = text ? ("form-msg is-" + kind) : "form-msg";
+      msg.textContent = text;
+    }
+
+    if (fileInput) {
+      fileInput.addEventListener("change", function () {
+        var file = fileInput.files && fileInput.files[0];
+        if (!file || !preview) return;
+        var maxMb = (D.config.signup && D.config.signup.maxUploadMb) || 8;
+        if (file.size > maxMb * 1024 * 1024) {
+          showMsg("err", "That\u2019s " + (file.size / 1024 / 1024).toFixed(1) +
+            "MB \u2014 the limit is " + maxMb + "MB.");
+          preview.innerHTML = "";
+          fileInput.value = "";
+          return;
+        }
+        showMsg("", "");
+        var url = URL.createObjectURL(file);
+        preview.innerHTML = '<img src="' + url + '" alt="Preview" class="avatar-preview" />' +
+          '<p class="muted tiny">' + U.esc(file.name) + ' \u00b7 ' +
+          (file.size / 1024).toFixed(0) + 'KB</p>';
+      });
+    }
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+
+      var name = (($("sf-name") || {}).value || "").trim();
+      if (!name) {
+        showMsg("err", "We need a name to call you by.");
+        if ($("sf-name")) $("sf-name").focus();
+        return;
+      }
+
+      var consentEl = form.querySelector('input[name="sf-consent"]:checked');
+      if (!consentEl) {
+        showMsg("err", "Pick one of the photo options \u2014 any of them is fine.");
+        return;
+      }
+
+      var file = fileInput && fileInput.files && fileInput.files[0];
+
+      function send(image) {
+        var payload = {
+          action: "signup",
+          name: name,
+          country: (($("sf-country") || {}).value || "").trim(),
+          dartslive: (($("sf-dartslive") || {}).value || "").trim(),
+          rating: (($("sf-rating") || {}).value || "").trim(),
+          photoConsent: consentEl.value,
+          notes: (($("sf-notes") || {}).value || "").trim()
+        };
+        if (image) {
+          payload.image = image.base64;
+          payload.mime = "image/jpeg";
+        }
+
+        var timeoutId = setTimeout(function () {
+          btn.disabled = false;
+          btn.textContent = "Retry";
+          showMsg("warn", "No answer after 45 seconds. Check your connection and try again \u2014 " +
+            "nothing has been sent twice.");
+        }, 45000);
+
+        fetch(submitUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            clearTimeout(timeoutId);
+            if (res && res.ok) {
+              var wrap = $("signup-form-wrap");
+              if (wrap) wrap.innerHTML = signupSuccessCardHtml();
+            } else {
+              btn.disabled = false;
+              btn.textContent = "Count me in";
+              showMsg("err", (res && res.error) || "That didn\u2019t go through. Try again?");
+            }
+          })
+          .catch(function () {
+            clearTimeout(timeoutId);
+            btn.disabled = false;
+            btn.textContent = "Retry";
+            showMsg("err", "Couldn\u2019t reach the sheet. Check your connection and try again.");
+          });
+      }
+
+      btn.disabled = true;
+
+      if (file) {
+        btn.textContent = "Shrinking your photo\u2026";
+        showMsg("pending", "Resizing the photo, then sending it all through\u2026");
+        shrinkPhoto(file, 400, function (err, out) {
+          if (err) {
+            // A bad avatar shouldn't block the sign-up — send it without.
+            btn.textContent = "Sending\u2026";
+            showMsg("warn", "Couldn\u2019t read that photo, so it\u2019s being skipped. " +
+              "Sending the rest\u2026");
+            send(null);
+            return;
+          }
+          btn.textContent = "Sending\u2026";
+          send(out);
+        });
+      } else {
+        btn.textContent = "Sending\u2026";
+        showMsg("pending", "Sending it through\u2026");
+        send(null);
+      }
+    });
+  }
+
+  D.pages.signup = function () {
+    var cfg = D.config.signup || {};
+    if (!cfg.submitUrl) {
+      set("signup-body", signupSetupCardHtml());
+      return;
+    }
+    set("signup-body", signupFormHtml());
+    wireSignupForm(cfg.submitUrl);
+  };
+
   /* ============================================================ ADMIN === */
   /* Two once-a-season jobs, both of which would otherwise mean hand-editing
      seventy rows in a spreadsheet:
@@ -2923,6 +3194,104 @@
         : '');
   }
 
+  /* ------------------------------------------------- sign-up review --- */
+
+  function adminSignupsHtml() {
+    var cfg = D.config.signup || {};
+    var url = cfg.submitUrl || (D.config.resultsForm && D.config.resultsForm.submitUrl) || "";
+
+    if (!url) {
+      return '<div class="card">' +
+        '<h3>Review sign-ups</h3>' +
+        '<p class="muted">Sign-ups aren\u2019t wired up yet. Set ' +
+        '<code>signup.submitUrl</code> in <code>data/config.js</code> \u2014 see ' +
+        '<a href="docs/SIGNUPS.md">docs/SIGNUPS.md</a>.</p>' +
+        '</div>';
+    }
+
+    return '<div class="card">' +
+      '<h3>Review sign-ups</h3>' +
+      '<p class="muted tiny">People who filled in <code>signup.html</code>. Nothing is deleted \u2014 ' +
+      'marking someone <strong>declined</strong> keeps them on record so you don\u2019t get the ' +
+      'same person asking twice.</p>' +
+      '<div class="field-row" style="margin:16px 0">' +
+      '<div class="field"><label for="su-passcode">League passcode</label>' +
+      '<input type="password" id="su-passcode" autocomplete="off"></div>' +
+      '</div>' +
+      '<div class="btn-row" style="margin-top:0;margin-bottom:16px">' +
+      '<button type="button" class="btn btn-quiet" id="su-load">Load sign-ups</button>' +
+      '</div>' +
+      '<div id="su-msg" class="form-msg" aria-live="polite"></div>' +
+      '<div id="su-queue"></div>' +
+      '</div>';
+  }
+
+  /* The three photo answers, in words the admin page can show without
+     anyone having to remember what "blur" meant. */
+  var CONSENT_LABEL = {
+    ok: { text: "Happy to be photographed", cls: "is-ok" },
+    blur: { text: "Photos okay \u2014 blur the face", cls: "is-blur" },
+    none: { text: "No photos at all", cls: "is-none" }
+  };
+
+  function signupQueueHtml(signups) {
+    if (!signups.length) {
+      return '<p class="muted">No sign-ups in the sheet yet.</p>';
+    }
+
+    var fresh = signups.filter(function (s) { return s.status === "new"; });
+    var rest = signups.filter(function (s) { return s.status !== "new"; });
+
+    function card(s) {
+      var consent = CONSENT_LABEL[s.photoConsent] || { text: s.photoConsent || "Not answered", cls: "" };
+      var cls = "signup-review is-" + (s.status || "new");
+
+      var meta = [];
+      if (s.dartslive) meta.push("DARTSLIVE: " + s.dartslive);
+      if (s.rating) meta.push("rating " + s.rating);
+      if (s.date) meta.push(s.date);
+
+      return '<div class="' + cls + '" data-row="' + s.row + '">' +
+        (s.avatarUrl
+          ? '<img class="signup-review-avatar" src="' + U.esc(s.avatarUrl) + '" alt="" loading="lazy" ' +
+            'onerror="this.style.display=\'none\'">'
+          : '<span class="signup-review-avatar is-empty">' +
+            U.esc((s.name || "?").slice(0, 2).toUpperCase()) + '</span>') +
+        '<div class="signup-review-body">' +
+        '<p class="signup-review-name">' + U.esc(s.name) +
+        (s.country ? ' <span class="muted">\u00b7 ' + U.esc(s.country) + '</span>' : '') + '</p>' +
+        (meta.length ? '<p class="muted tiny">' + U.esc(meta.join(" \u00b7 ")) + '</p>' : '') +
+        '<p class="signup-consent ' + consent.cls + '">' + U.esc(consent.text) + '</p>' +
+        (s.notes ? '<p class="signup-review-notes">' + U.esc(s.notes) + '</p>' : '') +
+        '<p class="signup-review-status">' + U.esc(s.status || "new") + '</p>' +
+        '<div class="btn-row" style="margin-top:10px">' +
+        (s.status !== "contacted"
+          ? '<button type="button" class="btn btn-quiet btn-sm su-set" data-row="' + s.row + '" data-status="contacted">Contacted</button>'
+          : '') +
+        (s.status !== "joined"
+          ? '<button type="button" class="btn btn-sm su-set" data-row="' + s.row + '" data-status="joined">Joined</button>'
+          : '') +
+        (s.status !== "declined"
+          ? '<button type="button" class="btn btn-quiet btn-sm su-set" data-row="' + s.row + '" data-status="declined">Declined</button>'
+          : '') +
+        (s.status !== "new"
+          ? '<button type="button" class="btn btn-quiet btn-sm su-set" data-row="' + s.row + '" data-status="new">Back to new</button>'
+          : '') +
+        '</div>' +
+        '</div>' +
+        '</div>';
+    }
+
+    return (fresh.length
+      ? '<p class="eyebrow">New (' + fresh.length + ')</p>' +
+        '<div class="signup-review-grid">' + fresh.map(card).join("") + '</div>'
+      : '<p class="accent-good tiny">\u2713 No new sign-ups.</p>') +
+      (rest.length
+        ? '<p class="eyebrow" style="margin-top:22px">Already dealt with (' + rest.length + ')</p>' +
+          '<div class="signup-review-grid">' + rest.map(card).join("") + '</div>'
+        : '');
+  }
+
   /* ------------------------------------------------- finalize the bracket --- */
 
   function adminBracketHtml() {
@@ -2998,6 +3367,7 @@
       'showing the old season for a little while after a successful rollover. That\u2019s Google, not a bug.</p>' +
       '</div>' +
       adminPhotosHtml() +
+      '<div style="margin-top:16px">' + adminSignupsHtml() + '</div>' +
       '<div style="margin-top:16px">' + adminRolloverHtml() + '</div>' +
       '<div style="margin-top:16px">' + adminBracketHtml() + '</div>');
 
@@ -3096,6 +3466,96 @@
           })
           .catch(function (err) {
             photoMsg("err", "Couldn\u2019t reach the sheet: " + (err.message || err));
+          });
+      });
+    }
+
+    /* --- sign-up review ------------------------------------------------- */
+
+    var signupUrl = (D.config.signup && D.config.signup.submitUrl) ||
+      (D.config.resultsForm && D.config.resultsForm.submitUrl) || "";
+
+    function signupMsg(kind, text) {
+      var el = $("su-msg");
+      if (!el) return;
+      el.className = text ? ("form-msg is-" + kind) : "form-msg";
+      el.textContent = text;
+    }
+
+    function signupPost(payload) {
+      if (!signupUrl) {
+        signupMsg("err", "No Apps Script URL is set in data/config.js.");
+        return Promise.resolve(null);
+      }
+      return fetch(signupUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      }).then(function (r) { return r.json(); });
+    }
+
+    function drawSignups(signups) {
+      set("su-queue", signupQueueHtml(signups));
+      wireSignupButtons(signups);
+    }
+
+    function wireSignupButtons(signups) {
+      var queue = $("su-queue");
+      if (!queue) return;
+
+      queue.addEventListener("click", function (e) {
+        var btn = e.target.closest("button[data-status]");
+        if (!btn) return;
+        var row = Number(btn.getAttribute("data-row"));
+        var status = btn.getAttribute("data-status");
+        var passcode = ($("su-passcode") || {}).value || "";
+        if (!passcode) {
+          signupMsg("err", "Type the passcode first \u2014 it's needed to change anything.");
+          return;
+        }
+        signupMsg("pending", "Marking as " + status + "\u2026");
+        signupPost({ action: "signupReview", passcode: passcode, row: row, status: status })
+          .then(function (res) {
+            if (!res) return;
+            if (res.ok) {
+              signupMsg("ok", "\u2713 " + (signups.filter(function (s) { return s.row === row; })[0] || {}).name +
+                " is now " + status + ".");
+              signups.forEach(function (s) { if (s.row === row) s.status = status; });
+              drawSignups(signups);
+            } else {
+              signupMsg("err", res.error || "The sheet said no.");
+            }
+          })
+          .catch(function (err) {
+            signupMsg("err", "Couldn\u2019t reach the sheet: " + (err.message || err));
+          });
+      });
+    }
+
+    var loadSignupsBtn = $("su-load");
+    if (loadSignupsBtn) {
+      loadSignupsBtn.addEventListener("click", function () {
+        var passcode = ($("su-passcode") || {}).value || "";
+        if (!passcode) {
+          signupMsg("err", "Type the passcode first.");
+          return;
+        }
+        signupMsg("pending", "Asking the sheet for sign-ups\u2026");
+        signupPost({ action: "signups", passcode: passcode })
+          .then(function (res) {
+            if (!res) return;
+            if (res.ok) {
+              var fresh = (res.signups || []).filter(function (s) { return s.status === "new"; }).length;
+              signupMsg(fresh ? "warn" : "ok",
+                fresh ? fresh + " new sign-up" + (fresh === 1 ? "" : "s") + " to look at."
+                      : "\u2713 Nothing new.");
+              drawSignups(res.signups || []);
+            } else {
+              signupMsg("err", res.error || "The sheet said no.");
+            }
+          })
+          .catch(function (err) {
+            signupMsg("err", "Couldn\u2019t reach the sheet: " + (err.message || err));
           });
       });
     }
