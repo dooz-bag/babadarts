@@ -899,29 +899,34 @@ a.honour-badge.league:hover {
   background: var(--panel);
 }
 .tie .side {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "nm   score"
+    "bubs score";
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 3px;
   padding: 7px 10px;
   font-size: 0.88rem;
 }
 .tie .side + .side { border-top: 1px solid var(--line); }
 .tie .side .seed { font-family: var(--font-mono); font-size: 0.72rem; color: var(--dim); margin-right: 7px; }
-.tie .side .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tie .side .nm { grid-area: nm; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tie .side .mono { grid-area: score; align-self: center; }
 .tie .side.pending .nm { color: var(--dim); font-style: italic; }
 .tie .side.win { background: rgba(106, 145, 105, 0.14); }
 .tie .side.win .nm { color: var(--text); font-weight: 600; }
 
 /* One bubble per leg, in the order they were played. A 3–2 that went
    ●○●○● reads as exactly that, so the shape of the match is visible at a
-   glance. Sized to fit seven (a best-of-7 final) without crowding the name. */
+   glance. Sits on its own row under the name so a long name keeps the full
+   width of the cell instead of being squeezed by the bubbles. */
 .tie .side .bubs {
+  grid-area: bubs;
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin-left: auto;
-  margin-right: 7px;
   flex: none;
 }
 .tie .side .bub {

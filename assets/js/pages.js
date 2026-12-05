@@ -190,8 +190,8 @@
       (s.label ? '<span class="seed">' + U.esc(s.label) + '</span>' : '') +
       U.esc(s.flag ? s.flag + " " : "") + U.esc(s.name) +
       '</span>' +
-      bubbles +
       '<span class="mono">' + (s.score === undefined ? '' : U.esc(s.score)) + '</span>' +
+      bubbles +
       '</div>';
   }
 
