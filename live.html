@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live · TDL</title>
+  <meta name="description" content="The Takadanobaba Darts League final, live from the HUB." />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <link rel="stylesheet" href="assets/css/live.css" />
+</head>
+
+<body data-page="live" data-title="Live" class="live-page">
+  <header class="site-header" id="site-header"></header>
+
+  <main class="live-shell">
+
+    <!-- ------------------------------------------------ THE POSTER -->
+    <section class="live-poster" aria-label="Final night poster">
+      <div class="live-poster-glow" aria-hidden="true"></div>
+
+      <p class="live-kicker">
+        <span>Final night</span><i aria-hidden="true"></i>
+        <span id="live-when">First dart 19:00</span>
+      </p>
+
+      <h1 class="live-headline" id="live-title">The Final</h1>
+      <p class="live-sub" id="live-blurb">One board, one night, two throwers.</p>
+
+      <div class="live-bout" id="live-bout"></div>
+
+      <div class="live-status-row" id="live-status"></div>
+    </section>
+
+    <!-- --------------------------------------------------- THE STAGE -->
+    <section class="live-cinema" aria-label="Stream">
+      <div id="live-stage"></div>
+    </section>
+
+    <!-- -------------------------------------------------- THE TAPE -->
+    <section class="live-tape" id="live-tape" aria-label="Tale of the tape"></section>
+
+    <p class="live-foot">
+      <a href="league.html">League table</a>
+      <span aria-hidden="true">&middot;</span>
+      <a href="playoffs.html">The bracket</a>
+      <span aria-hidden="true">&middot;</span>
+      <a href="archive.html">Archive</a>
+    </p>
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+
+  <script src="data/config.js"></script>
+  <script src="data/players.js"></script>
+  <script src="data/matches.js"></script>
+  <script src="data/history.js"></script>
+  <script src="data/archive.js"></script>
+  <script src="data/playoffs.js"></script>
+  <script src="data/photos.js"></script>
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/pages.js"></script>
+  <script src="assets/js/live.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

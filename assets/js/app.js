@@ -35,9 +35,9 @@
   D.avatarHtml = function (player, big) {
     var cls = "avatar" + (big ? " avatar-lg" : "");
     if (player.avatar) {
-      return '<span class="' + cls + '" style="background:' + U.colourFor(player.id) + '">' +
-        '<img src="' + U.esc(player.avatar) + '" alt="' + U.esc(player.name) + '" ' +
-        'onerror="this.parentNode.textContent=\'' + U.esc(U.initials(player.name)) + '\'">' +
+      return '<span class="' + cls + '" style="background:' + U.colourFor(player.id) + '" ' +
+        'data-initials="' + U.esc(U.initials(player.name)) + '">' +
+        '<img src="' + U.esc(player.avatar) + '" alt="' + U.esc(player.name) + '">' +
         '</span>';
     }
     return '<span class="' + cls + '" style="background:' + U.colourFor(player.id) + '">' +
@@ -215,10 +215,17 @@
         page: "playoffs"
       },
       { href: "stats.html", label: "Stats &amp; Records", page: "stats" },
-      { href: "players.html", label: "Players", page: "players" },
-      { href: "submit.html", label: "Submit Result", page: "submit" },
-      { href: "photos.html", label: "Send a Photo", page: "photos" },
-      { href: "join.html", label: "Join Us", page: "join" }
+      { href: "players.html", label: "Players", page: "players" }
+    ];
+  }
+
+  /* The three once-in-a-while pages live under "More" so the top bar
+     stays short. */
+  function moreItems() {
+    return [
+      { href: "submit.html", label: "Submit a result", page: "submit" },
+      { href: "photos.html", label: "Send a photo", page: "photos" },
+      { href: "join.html", label: "Join us", page: "join" }
     ];
   }
 
@@ -252,7 +259,16 @@
       '    <span class="brand-text">' + U.esc(cfg.leagueShortName) + '</span>' +
       '  </a>' +
       '  <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="mainNav">MENU</button>' +
-      '  <nav class="nav" id="mainNav">' + links + archiveMenu + '</nav>' +
+      '  <nav class="nav" id="mainNav">' + links + archiveMenu +
+      '  <div class="has-dropdown">' +
+      '    <a href="join.html"' + (current === "submit" || current === "photos" || current === "join" ? ' class="active"' : '') + '>More \u25be</a>' +
+      '    <div class="dropdown">' +
+      moreItems().map(function (m) {
+        return '<a href="' + m.href + '">' + m.label + '</a>';
+      }).join("") +
+      '    </div>' +
+      '  </div>' +
+      '</nav>' +
       '</div>';
   }
 
@@ -292,7 +308,7 @@
       '    </div>' +
       '  </div>' +
       '  <p class="quip">' + U.esc(quip) + '</p>' +
-      '  <p class="copyright">Made in Takadanobaba. Soft tip, DARTSLIVE, no excuses.</p>' +
+      '  <p class="copyright">Made in Takadanobaba. Soft tip, DARTSLIVE.</p>' +
       '</div>';
   }
 
@@ -418,14 +434,16 @@
       : D.playerSeasonGlimpse(pid);
     var p = g.player, rec = g.record;
 
-    var recordLine = rec.played
-      ? '<strong>' + rec.won + 'W\u2013' + rec.lost + 'L</strong> \u00b7 ' +
-        rec.legsFor + '\u2013' + rec.legsAgainst + ' legs'
+    /* The headline is the league record, the same number the league table
+       shows. Playoff results sit beside it rather than being mixed in. */
+    var headWon = isCareer ? rec.won : rec.leagueWon;
+    var headLost = isCareer ? rec.lost : rec.leagueLost;
+    var headLegsFor = isCareer ? rec.legsFor : rec.leagueLegsFor;
+    var headLegsAgainst = isCareer ? rec.legsAgainst : rec.leagueLegsAgainst;
+    var recordLine = (headWon || headLost)
+      ? '<strong>' + headWon + 'W\u2013' + headLost + 'L</strong> \u00b7 ' +
+        headLegsFor + '\u2013' + headLegsAgainst + ' legs'
       : 'No matches played yet';
-
-    /* Knockout results are listed here but kept out of the headline record,
-       because the league table only counts league matches and the two
-       numbers would otherwise disagree. */
     if (rec.playoffWon || rec.playoffLost) {
       recordLine += ' \u00b7 <span class="muted">playoffs ' +
         rec.playoffWon + '\u2013' + rec.playoffLost + '</span>';
@@ -449,13 +467,67 @@
         g.upcoming.map(function (row) { return glimpseRowHtml(row, "upcoming"); }).join("")
       : "";
 
+    /* Head-to-head across every competition. New data, old rows: reads
+       D.allMatchesEver() through D.headToHead() in core.js. */
+    var h2h = D.headToHead ? D.headToHead(pid) : [];
+    var h2hHtml = h2h.length
+      ? '<div class="glimpse-section-label">Head to head \u00b7 all competitions</div>' +
+        '<div class="h2h-list">' +
+        h2h.slice(0, 8).map(function (h) {
+          var cls = h.won > h.lost ? " is-up" : (h.won < h.lost ? " is-down" : "");
+          return '<div class="h2h-row">' +
+            '<span class="h2h-name">' + (h.opponent.flag ? U.esc(h.opponent.flag) + ' ' : '') +
+            U.esc(h.opponent.name) + '</span>' +
+            '<span class="h2h-rec' + cls + '">' + h.won + '\u2013' + h.lost + '</span>' +
+            '</div>';
+        }).join("") +
+        '</div>'
+      : "";
+
     return {
       avatar: D.avatarHtml(p, true),
       name: (p.flag ? U.esc(p.flag) + " " : "") + U.esc(p.name),
       sub: sub,
-      body: '<div class="glimpse-section-label">' + sectionTitle + ' (' + g.completed.length + ')</div>' + completedHtml + upcomingHtml
+      body: '<div class="glimpse-section-label">' + sectionTitle + ' (' + g.completed.length + ')</div>' + completedHtml + upcomingHtml + h2hHtml +
+        '<a class="glimpse-profile-link" href="players.html#p-' + encodeURIComponent(pid) + '">Full profile \u2192</a>'
     };
   }
+
+  /* The star button paints its own state: filled gold star = "that's me". */
+  function paintStarButton(btn, pid) {
+    if (!btn) return;
+    var on = D.isStarred(pid);
+    btn.setAttribute("data-star", pid || "");
+    btn.classList.toggle("is-on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.textContent = on ? "\u2605" : "\u2606";
+    btn.title = on ? "Stop marking this player" : "Mark as your player";
+    btn.setAttribute("aria-label", on ? "Stop marking this player" : "Mark as your player");
+  }
+
+  /* Re-draw the bits a star change affects: the current page's tables and
+     the open popup's star button. The popup itself stays open. */
+  function refreshStarUi() {
+    var page = document.body.getAttribute("data-page") || "";
+    if (D.pages && typeof D.pages[page] === "function" && (page === "league" || page === "home" || page === "players" || page === "stats")) {
+      try { D.pages[page](); } catch (err) { console.error("[DATSU] Couldn't refresh after star:", err); }
+    }
+    var modal = document.getElementById("datsu-glimpse");
+    var btn = modal && modal.querySelector("#glimpse-star");
+    if (btn && btn.getAttribute("data-star")) paintStarButton(btn, btn.getAttribute("data-star"));
+  }
+
+  /* One handler for every star: the popup button and the players-page cards. */
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest ? e.target.closest("[data-star]") : null;
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var pid = btn.getAttribute("data-star");
+    if (!pid) return;
+    D.setStarred(D.isStarred(pid) ? "" : pid);
+    refreshStarUi();
+  });
 
   function wireGlimpseModal() {
     var modal = document.getElementById("datsu-glimpse");
@@ -476,6 +548,7 @@
         '      <div class="glimpse-name"></div>' +
         '      <div class="glimpse-sub"></div>' +
         '    </div>' +
+        '    <button type="button" class="glimpse-star" id="glimpse-star" aria-pressed="false"></button>' +
         '  </div>' +
         '  <div class="glimpse-body"></div>' +
         '</div>';
@@ -511,6 +584,7 @@
       modal.querySelector(".glimpse-name").innerHTML = c.name;
       modal.querySelector(".glimpse-sub").innerHTML = c.sub;
       modal.querySelector(".glimpse-body").innerHTML = c.body;
+      paintStarButton(modal.querySelector("#glimpse-star"), pid);
       modal.classList.add("open");
       modal.setAttribute("aria-hidden", "false");
       document.body.classList.add("lightbox-locked");
@@ -523,10 +597,52 @@
     var btn = document.getElementById("navToggle");
     var nav = document.getElementById("mainNav");
     if (!btn || !nav) return;
-    btn.addEventListener("click", function () {
-      var open = nav.classList.toggle("open");
+
+    function setOpen(open) {
+      nav.classList.toggle("open", open);
       btn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      setOpen(!nav.classList.contains("open"));
     });
+
+    // A tap on a link, a tap outside the menu, or Escape closes it.
+    nav.addEventListener("click", function (e) {
+      if (e.target.closest("a")) setOpen(false);
+    });
+    document.addEventListener("click", function (e) {
+      if (!nav.classList.contains("open")) return;
+      if (e.target.closest("#mainNav") || e.target.closest("#navToggle")) return;
+      setOpen(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && nav.classList.contains("open")) setOpen(false);
+    });
+  }
+
+  /* If the Google Sheet couldn't be reached, the pages fall back to the
+     local data files. Better than a blank page — but it must not pass
+     itself off as live data. One quiet line at the top, with a retry. */
+  function showDataBanner() {
+    var existing = document.getElementById("data-banner");
+    if (D.dataSource !== "local-fallback") {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      return;
+    }
+    if (existing) return;
+    var bar = document.createElement("div");
+    bar.id = "data-banner";
+    bar.className = "data-banner";
+    bar.setAttribute("role", "status");
+    bar.innerHTML = '<div class="wrap">' +
+      '<span>Live results didn\u2019t load \u2014 showing saved data.</span> ' +
+      '<button type="button" class="data-banner-btn">Try again</button>' +
+      '</div>';
+    document.body.insertBefore(bar, document.body.firstChild);
+    var btn = bar.querySelector(".data-banner-btn");
+    if (btn) btn.addEventListener("click", function () { window.location.reload(); });
   }
 
   function render() {
@@ -536,6 +652,7 @@
     if (header) header.innerHTML = buildHeader(page);
     if (footer) footer.innerHTML = buildFooter();
     wireNav();
+    showDataBanner();
     wireLightbox();
     wireGlimpseModal();
 
@@ -546,7 +663,29 @@
       try { D.pages[page](); }
       catch (err) { console.error("[DATSU] Problem rendering the " + page + " page:", err); }
     }
+
+    /* Deep links: players.html#p-<id> (shared in LINE, usually) jumps to that
+       player's card and lights it up. The card only exists after the page
+       renders, so the browser's own :target can't be relied on here. */
+    if (/^#p-/.test(location.hash || "")) {
+      var linked = document.getElementById(location.hash.slice(1));
+      if (linked) {
+        linked.classList.add("is-target");
+        if (linked.scrollIntoView) linked.scrollIntoView({ block: "center" });
+      }
+    }
   }
+
+  /* A failed avatar image falls back to the player's initials. One
+     delegated listener instead of an inline onerror on every <img>. */
+  document.addEventListener("error", function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== "IMG") return;
+    var holder = t.parentNode;
+    if (holder && holder.classList && holder.classList.contains("avatar")) {
+      holder.textContent = holder.getAttribute("data-initials") || "";
+    }
+  }, true);
 
   function start() {
     D.loadFromSheet().then(render, render);

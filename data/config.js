@@ -62,7 +62,7 @@ DATSU.config = {
 
     /* Shown under the badge on the front page once phase is "playoffs".
        Leave it as "TBD" until the date is set — it reads fine either way. */
-    playoffDates: "TBD",
+    playoffDates: "Wed 23 Dec, 19:00",
 
     /* Old name for phase === "playoffs". Still honoured if it's the only
        one set, so an existing config keeps working. */
@@ -258,5 +258,33 @@ DATSU.config = {
     submitUrl: "https://script.google.com/macros/s/AKfycbzJSFdt1xyYcXBLhe-2tjqFTb0BZKbgyd-YhlRN56wc6ictP6-FLxSC1KGPPHUohIUz5A/exec",
     /* Optional: Cloudflare Worker URL to auto-read DARTSLIVE screens via OpenRouter */
     scanUrl: "https://datsu-scan-screen.bradybyersku.workers.dev"
+  },
+
+  /* ---- LIVE STREAM (the hidden live page) ------------------------------
+     live.html is deliberately not in the nav and carries a noindex tag —
+     the URL is the key. Share it with whoever needs it on the night.
+
+     Put a feed ID in ONE of these two and the page plays it:
+       videoId    Cloudflare Stream live input UID
+       customer   your Cloudflare Stream customer code (the bit after
+                  "customer-" in https://customer-<CODE>.cloudflarestream.com)
+       youtubeId  alternatively, the video id of an unlisted YouTube live
+                  stream. If set, it wins over Cloudflare.
+
+     Leave both blank and the page shows a friendly "not on air" card.
+     kickoff    local date & time the first dart is thrown, e.g.
+                "2026-12-23T19:00". Before it, the page counts down and then
+                swaps itself over to the player. Leave blank to show the
+                player straight away (handy for testing).
+     enabled    false = "nothing on tonight", no player at all.
+     title / blurb   the words at the top of the page.                    */
+  live: {
+    enabled: true,
+    videoId: "",
+    customer: "",
+    youtubeId: "",
+    kickoff: "2026-12-23T19:00",
+    title: "The Fall 2026 Final",
+    blurb: "One board, one night, two throwers. If you can't be in the bar, be here."
   }
 };

@@ -23,6 +23,7 @@
   function playerCellHtml(player, clickable) {
     var inner = D.avatarHtml(player) +
       '<span><span class="flag">' + U.esc(player.flag) + '</span> ' + U.esc(player.name) +
+      (D.isStarred(player.id) ? ' <span class="star-mark" title="Your player" aria-label="Your player">\u2605</span>' : '') +
       '<br><span class="dl">' + U.esc(player.dartslive) + '</span></span>';
     if (clickable) {
       return '<button type="button" class="player-cell player-cell-link" data-player-id="' +
@@ -30,6 +31,19 @@
         inner + '</button>';
     }
     return '<span class="player-cell">' + inner + '</span>';
+  }
+
+  /* Last-five form as small dots, newest first — green for a win, muted
+     red for a loss. Deliberately quiet; the label spells it out for hover
+     and screen readers. */
+  function formMarksHtml(form) {
+    var list = (form || []).slice(0, 5);
+    if (!list.length) return '<span class="muted">\u2013</span>';
+    return '<span class="form-marks" aria-label="Last ' + list.length + ' matches, newest first">' + list.map(function (f) {
+      var win = f === "W";
+      return '<span class="form-mark ' + (win ? "is-w" : "is-l") + '" role="img" aria-label="' +
+        (win ? "Won" : "Lost") + '" title="' + (win ? "Won" : "Lost") + '"></span>';
+    }).join("") + '</span>';
   }
 
   function outlookTag(outlook) {
@@ -46,16 +60,17 @@
 
     var body = rows.slice(0, limit).map(function (r) {
       // Dashed line under the last bye place and the last playoff place
-      var cut = (r.pos === shape.byesPerGroup || r.pos === shape.perGroup) && limit >= r.pos + 1;
+      var cut = (r.pos === shape.byesPerGroup || r.pos === shape.perGroup) && limit >= r.pos;
       var playedHtml = r.isComplete
-        ? r.played + ' <span class="played-done" title="All ' + r.totalRounds + ' matches played">\u2713</span>'
+        ? '<span title="All ' + r.totalRounds + ' matches played">' + r.played + '</span>'
         : String(r.played);
-      return '<tr class="zone-' + r.zone + (cut ? ' cutline' : '') + '">' +
+      return '<tr class="zone-' + r.zone + (cut ? ' cutline' : '') + (D.isStarred(r.player.id) ? ' is-starred' : '') + '">' +
         '<td><span class="pos">' + r.pos + '</span></td>' +
         '<td>' + playerCellHtml(r.player, opts.clickable) + '</td>' +
         '<td class="num">' + playedHtml + '</td>' +
         '<td class="num"><strong>' + r.won + '</strong></td>' +
         '<td class="num">' + r.lost + '</td>' +
+        (opts.showForm === false ? '' : '<td>' + formMarksHtml(r.stats ? r.stats.form : null) + '</td>') +
         '<td class="num">' + r.legsFor + '</td>' +
         '<td class="num">' + r.legsAgainst + '</td>' +
         '<td class="num">' + U.signed(r.legDiff) + '</td>' +
@@ -63,6 +78,9 @@
           '<td class="num">' + U.num(r.ppd) + '</td>' +
           '<td class="num">' + U.num(r.mpr) + '</td>') +
         (opts.showOutlook === false ? '' : '<td>' + outlookTag(r.outlook) + '</td>') +
+        (opts.showOutlook === false ? '' :
+          '<td class="needs" title="Wins needed to lock a playoff spot, assuming your rivals win everything else">' +
+          U.esc(r.need || '') + '</td>') +
         '</tr>';
     }).join("");
 
@@ -72,11 +90,14 @@
       '<th class="num" title="Played">P</th>' +
       '<th class="num" title="Matches Won">W</th>' +
       '<th class="num" title="Matches Lost">L</th>' +
+      (opts.showForm === false ? '' : '<th title="Last five matches, newest first">Form</th>') +
       '<th class="num" title="Legs won">LF</th>' +
       '<th class="num" title="Legs lost">LA</th>' +
       '<th class="num" title="Leg difference">+/-</th>' +
       (opts.showAverages === false ? '' : '<th class="num" title="01 average, points per dart (PPD)">01 Avg</th><th class="num" title="Cricket average, marks per round (MPR)">Cricket Avg</th>') +
       (opts.showOutlook === false ? '' : '<th>Outlook</th>') +
+      (opts.showOutlook === false ? '' :
+        '<th title="Wins needed to lock a playoff spot, assuming your rivals win everything else">Needs</th>') +
       '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
@@ -110,10 +131,10 @@
 
     return '<div class="result-row' + (isPlayoff ? ' is-playoff' : '') + '">' +
       '<span class="p' + (s.a > s.b ? ' winner' : '') + '">' + D.avatarHtml(pa) +
-      '<span class="nm">' + U.esc(pa.flag) + ' ' + U.esc(pa.name) + '</span></span>' +
+      '<span class="nm' + (D.isStarred(pa.id) ? ' is-starred' : '') + '">' + U.esc(pa.flag) + ' ' + U.esc(pa.name) + '</span></span>' +
       '<span class="score">' + s.a + ' \u2013 ' + s.b + '</span>' +
       '<span class="p right' + (s.b > s.a ? ' winner' : '') + '">' +
-      '<span class="nm">' + U.esc(pb.name) + ' ' + U.esc(pb.flag) + '</span>' + D.avatarHtml(pb) + '</span>' +
+      '<span class="nm' + (D.isStarred(pb.id) ? ' is-starred' : '') + '">' + U.esc(pb.name) + ' ' + U.esc(pb.flag) + '</span>' + D.avatarHtml(pb) + '</span>' +
       '<span class="legs-detail">' + legs + '</span>' +
       '</div>';
   }
@@ -341,7 +362,7 @@
     var words = cfg.leagueName.split(" ");
     set("hero-title", '<span class="accent">' + U.esc(words[0]) + '</span> ' +
       U.esc(words.slice(1).join(" ")));
-    set("hero-sub", U.esc(cfg.tagline) + " Soft tip darts, plenty of alcohol, and a running commentary nobody asked for.");
+    set("hero-sub", U.esc(cfg.tagline));
     set("hero-art", D.logoSvg("100%"));
 
     if (tournament) {
@@ -355,10 +376,8 @@
       set("hero-chips",
         '<span class="chip"><strong>' + D.activePlayers().length + '</strong> players</span>' +
         '<span class="chip"><strong>' + groups.length + '</strong> group' + (groups.length === 1 ? '' : 's') + '</span>' +
-        '<span class="chip"><strong>' + U.esc(cfg.rules.matchFormat) + '</strong></span>' +
         '<span class="chip" title="The third leg\u2019s game is picked by whoever wins the cork toss">' +
-        U.esc(cfg.rules.game1) + ' \u2192 ' + U.esc(cfg.rules.game2) + ' \u2192 <strong>Decider</strong></span>' +
-        '<span class="chip">' + U.esc(cfg.venue.name) + '</span>');
+        U.esc(cfg.rules.game1) + ' \u2192 ' + U.esc(cfg.rules.game2) + ' \u2192 <strong>Decider</strong></span>');
     }
 
     set("status-board", statusBadgeHtml());
@@ -419,7 +438,7 @@
       set("mini-tables", groups.map(function (g, i) {
         return '<div>' +
           '<h3 class="' + groupAccent(i) + '">Group ' + U.esc(g) + '</h3>' +
-          standingsTable(g, { showAverages: false, showOutlook: false, clickable: true }) +
+          standingsTable(g, { showAverages: false, showOutlook: false, showForm: false, clickable: true, limit: 4 }) +
           '</div>';
       }).join(""));
 
@@ -467,7 +486,7 @@
       '<span class="l-po">Qualified for Playoff' +
       (shape.byesPerGroup > 0 ? ' (' + (shape.byesPerGroup + 1) + '\u2013' + shape.perGroup + ')' : ' (top ' + shape.perGroup + ')') +
       '</span>' +
-      '<span class="l-out">Did not Qualify</span>' +
+      '<span class="l-out">Did not qualify</span>' +
       '</div>';
 
     /* One section per group */
@@ -476,7 +495,7 @@
       return '<section class="section" style="padding-top:0">' +
         groupHeading(g, i, '<p class="muted tiny" style="margin-top:-6px">Everyone plays everyone once \u2014 ' +
           played + ' match' + (played === 1 ? '' : 'es') + ' each, whenever you can get down to the bar.</p>') +
-        standingsTable(g, { clickable: true }) + legend +
+        standingsTable(g, { clickable: true }) + (i === 0 ? legend : '') +
         '</section>';
     }).join(""));
 
@@ -491,7 +510,7 @@
       '<p><strong>ダーツ Index</strong> \u2014 our single rating combining the two, where a 01 Avg of ' +
       U.num(D.indexRef().ppd, 0) + ' and a Cricket Avg of ' + U.num(D.indexRef().mpr, 2) +
       ' would both score 100.</p>' +
-      '<p class="muted tiny">Tap any column heading to re-sort the table.</p></div>');
+      '</div>');
 
     var L = D.leaders();
     leaderTint = 0;
@@ -500,13 +519,13 @@
       leaderCard("Best 01 average", L.best01, "01 Avg", "season") +
       leaderCard("Best cricket average", L.bestCricket, "Cricket Avg", "season") +
       leaderCard("Most wins", L.mostWins, "matches won") +
-      leaderCard("Best win rate", L.bestWinPct, "%"));
-
-    set("season-records-games",
+      leaderCard("Best win rate", L.bestWinPct, "%") +
       leaderCard("Highest single 01 game", L.high01Game, "01 Avg",
         L.high01Game ? "v " + D.playerName(L.high01Game.stats.best01.opponent) : "", "accent") +
       leaderCard("Highest single cricket game", L.highCricketGame, "Cricket Avg",
         L.highCricketGame ? "v " + D.playerName(L.highCricketGame.stats.bestCricket.opponent) : "", "accent-cool"));
+
+    set("season-records-games", "");
 
     /* ------------------------------------------- season awards --- */
     set("season-awards", awardsGridHtml(D.seasonAwards()));
@@ -557,15 +576,14 @@
     var shape = D.playoffShape();
     var rounds = D.projectedBracket();
 
-    set("playoff-eyebrow", "The business end");
+    set("playoff-eyebrow", "Playoffs");
     set("playoff-title", "Playoff Picture");
     set("bracket-heading", "Projected bracket");
-    set("outlook-heading", "Who's safe, who's sweating");
+    set("outlook-heading", "Who's in, who's out");
     document.body.setAttribute("data-title", "Playoffs");
 
     set("playoff-intro",
-      'The league is still running, so this is the bracket <strong>as if the season ended today</strong>. ' +
-      'It updates itself the moment new results go in. ' +
+      'The season isn\'t over. This is the bracket <strong>as it stands</strong>. ' +
       '<strong>' + shape.qualifiers + '</strong> players qualify (top ' + shape.perGroup +
       ' from each of the ' + shape.groups.length + ' groups) into a <strong>' + shape.bracketSize +
       '</strong>-place bracket' +
@@ -576,7 +594,7 @@
 
     set("bracket-note", rounds.length
       ? 'Formats: ' + rounds.map(function (r) { return U.esc(r.name) + ' \u2014 ' + U.esc(r.format); }).join(' \u00b7 ') +
-        '. Scroll sideways on a phone to follow it across.'
+        ''
       : '');
 
     /* Who's safe, who's sweating */
@@ -623,8 +641,8 @@
     }
     cards +=
       bucketCard("Playoffs secured", "in", "accent-good", "In the top " + shape.perGroup + " no matter what happens.") +
-      bucketCard("In the hunt", "hunt", "accent-warm", "Still alive. Still terrifying.") +
-      bucketCard("Eliminated", "out", "muted", "Cannot reach the top " + shape.perGroup + ". Bar duty.");
+      bucketCard("In the hunt", "hunt", "accent-warm", "Can still make the top " + shape.perGroup + ".") +
+      bucketCard("Eliminated", "out", "muted", "Cannot reach the top " + shape.perGroup + ".");
     set("outlook-cards", cards);
 
     var oc = $("outlook-cards");
@@ -639,9 +657,6 @@
 
     set("scenario-note",
       '<div class="card card-accent-cool"><h3>How to read the outlook</h3>' +
-      '<p>The site works out the maximum number of match wins every player could still reach if they won all of ' +
-      'their remaining matches, then compares that with everyone else. It ignores leg-difference ' +
-      'tiebreaks, so treat the labels as a very good guide rather than gospel.</p>' +
       (pairings
         ? '<p class="muted tiny">Seeds are interleaved across the groups, so the opening round is: ' +
           U.esc(pairings) + '.</p>'
@@ -687,13 +702,12 @@
     if (progress.champion) {
       intro = '<strong>' + U.esc(progress.champion.flag ? progress.champion.flag + " " : "") +
         U.esc(progress.champion.name) + '</strong> is the ' + U.esc(seasonName) + ' champion. ' +
-        'The full bracket is below.';
+        '';
     } else if (progress.played) {
       intro = 'The bracket is live \u2014 <strong>' + progress.played + '</strong> of <strong>' +
-        progress.total + '</strong> ties played. Results go in as they happen.';
+        progress.total + '</strong> ties played.';
     } else {
-      intro = 'The bracket is set. <strong>' + qualifiers + '</strong> players qualified, ' +
-        'and the first results will appear here as they come in.';
+      intro = 'The bracket is set. <strong>' + qualifiers + '</strong> players qualified.';
     }
     set("playoff-intro", intro);
 
@@ -701,7 +715,7 @@
 
     set("bracket-note", rounds.length
       ? 'Formats: ' + rounds.map(function (r) { return U.esc(r.name) + ' \u2014 ' + U.esc(r.format); }).join(' \u00b7 ') +
-        '. Scroll sideways on a phone to follow it across.'
+        ''
       : '');
 
     /* The outlook cards are meaningless once the bracket is real, so they
@@ -719,7 +733,7 @@
     } else {
       set("outlook-cards",
         '<div class="card" style="grid-column:1/-1"><p class="muted">' +
-        'No playoff results logged yet. Use the button below once the first match is done.</p></div>');
+        'No playoff results yet.</p></div>');
     }
     var oc = $("outlook-cards");
     if (oc) oc.className = "grid";
@@ -766,7 +780,7 @@
     set("bracket", bracketRoundsHtml(rounds));
 
     set("bracket-note", rounds.length
-      ? 'Scroll sideways on a phone to follow it across.'
+      ? ''
       : '');
 
     var tMatches = D.tournamentMatches().slice().sort(function (x, y) {
@@ -863,13 +877,10 @@
       }).join("");
 
       var body = data.map(function (r) {
-        var form = (r.form || []).slice(0, 5).map(function (f) {
-          return '<span class="' + (f === "W" ? "accent-good" : "muted") + '">' + f + '</span>';
-        }).join("");
-        return '<tr>' +
+        return '<tr' + (D.isStarred(r.player.id) ? ' class="is-starred"' : '') + '>' +
           '<td>' + playerCellHtml(r.player, opts.clickable) + '</td>' +
           (showGroup ? ('<td>' + U.esc(r.group) + '</td>') : '') +
-          '<td class="mono">' + (form || '<span class="muted">\u2013</span>') + '</td>' +
+          '<td>' + formMarksHtml(r.form) + '</td>' +
           '<td class="num">' + r.played + '</td>' +
           '<td class="num">' + r.won + '</td>' +
           '<td class="num">' + r.lost + '</td>' +
@@ -907,8 +918,8 @@
     var careerRows = statsRowsFrom(D.allCareerStats());
 
     set("career-intro", history.length
-      ? 'Every league and tournament on record combined — this season plus ' +
-        history.length + ' logged result' + (history.length === 1 ? '' : 's') + ' from before it.'
+      ? 'This season plus ' +
+        history.length + ' earlier result' + (history.length === 1 ? '' : 's') + '.'
       : 'All logged results across every season and tournament combined into overall career averages.');
 
     /* All-time leader cards (requires min 5 games played) */
@@ -935,7 +946,7 @@
       '<p><strong>ダーツ Index</strong> — our single rating combining the two, where a 01 Avg of ' +
       U.num(D.indexRef().ppd, 0) + ' and a Cricket Avg of ' + U.num(D.indexRef().mpr, 2) +
       ' would both score 100.</p>' +
-      '<p class="muted tiny"><strong>* Note on career leaderboards:</strong> A minimum of <strong>5 matches played</strong> is required to qualify for career leader cards. Tap any column heading to re-sort the table. Looking for this season only? Head over to the <a href="league.html#season-stats">League Table</a> page.</p></div>');
+      '<p class="muted tiny"><strong>* Note on career leaderboards:</strong> A minimum of <strong>5 matches played</strong> is required to qualify for career leader cards. Looking for this season only? Head over to the <a href="league.html#season-stats">League Table</a> page.</p></div>');
 
     /* Roll of honour from the archive (trophy case badges) */
     var champs = (D.archive || []).filter(function (a) { return a.champion; });
@@ -1008,7 +1019,13 @@
       var s = D.careerStatsFor(p.id);
       var countryLine = [p.flag, p.country].filter(Boolean).join(" ");
 
-      return '<div class="card">' +
+      var starred = D.isStarred(p.id);
+      return '<div class="card player-tile' + (starred ? ' is-starred' : '') + '" id="p-' + U.esc(p.id) + '">' +
+        '<button type="button" class="star-btn' + (starred ? ' is-on' : '') + '" data-star="' + U.esc(p.id) + '" ' +
+        'aria-pressed="' + (starred ? 'true' : 'false') + '" ' +
+        'title="' + (starred ? 'Stop marking ' + U.esc(p.name) : 'Mark ' + U.esc(p.name) + ' as your player') + '" ' +
+        'aria-label="' + (starred ? 'Stop marking as your player' : 'Mark as your player') + '">' +
+        (starred ? '\u2605' : '\u2606') + '</button>' +
         '<div class="player-card">' + D.avatarHtml(p, true) +
         '<div class="meta">' +
         '<div class="nm">' + U.esc(p.name) + '</div>' +
@@ -1047,9 +1064,10 @@
       var badge = isPopulated ? '<span class="archive-pill featured-badge">\u25ce Full Story &amp; Photos</span>' : '';
       var photoCount = (a.photos || []).length;
       var resultsCount = (a.results || []).length;
-      var metaStr = (photoCount || resultsCount)
-        ? (photoCount + ' photo(s) \u00b7 ' + resultsCount + ' round(s) of results')
-        : 'Summary documented';
+      var metaBits = [];
+      if (photoCount) metaBits.push(photoCount + (photoCount === 1 ? ' photo' : ' photos'));
+      if (resultsCount) metaBits.push(resultsCount + (resultsCount === 1 ? ' round of results' : ' rounds of results'));
+      var metaStr = metaBits.length ? metaBits.join(' \u00b7 ') : 'Summary documented';
 
       return '<a class="' + cardCls + '" href="season.html?s=' + encodeURIComponent(a.id) + '" style="display:block;color:inherit">' +
         badge +
@@ -1154,14 +1172,14 @@
         }).join("") + '</div></div>';
     } else if (autoMatches.length) {
       var allSeasonStats = D.archiveStats(a.id, true);
-      var L = D.leadersFrom(allSeasonStats);
+      var L = D.leadersFrom(allSeasonStats, 5);
       html += '<div class="section"><h2>Best of the season</h2><div class="grid grid-3">' +
         seasonLeaderCard("Best 01 Average", L.best01, "accent", "num", "Season average") +
         seasonLeaderCard("Best Cricket Average", L.bestCricket, "accent-cool", "num", "Season average") +
         seasonLeaderCard("Highest 01 Game", L.high01Game, "accent-warm", "num", "Best single leg") +
         seasonLeaderCard("Highest Cricket Game", L.highCricketGame, "accent-good", "num", "Best single leg") +
         seasonLeaderCard("Most Wins", L.mostWins, "accent-gold", "int", "Matches won") +
-        seasonLeaderCard("Highest Win %", L.bestWinPct, "accent-plum", "pct", "Min. 2 matches played") +
+        seasonLeaderCard("Highest Win %", L.bestWinPct, "accent-plum", "pct", "Min. 5 matches played") +
         '</div></div>';
     }
 
@@ -1212,7 +1230,7 @@
           '<span class="l-po">Qualified for Playoff' +
           (byes > 0 ? ' (' + (byes + 1) + '\u2013' + spots + ')' : (spots ? ' (top ' + spots + ')' : '')) +
           '</span>' +
-          '<span class="l-out">Did not Qualify</span>' +
+          '<span class="l-out">Did not qualify</span>' +
           '</div>';
 
         return '<div class="section">' +
@@ -1269,7 +1287,7 @@
         '<span class="l-po">Qualified for Playoff' +
         (byesFinal > 0 ? ' (' + (byesFinal + 1) + '\u2013' + spotsFinal + ')' : (spotsFinal ? ' (top ' + spotsFinal + ')' : '')) +
         '</span>' +
-        '<span class="l-out">Did not Qualify</span>' +
+        '<span class="l-out">Did not qualify</span>' +
         '</div>';
 
       html += '<div class="section"><h2>Final table</h2><div class="table-wrap"><table class="data">' +
@@ -1359,8 +1377,7 @@
     } else if (c.lineId) {
       html += '<p>Search for this LINE ID:</p><p class="line-id">' + U.esc(c.lineId) + '</p>';
     } else {
-      html += '<p class="muted">LINE details are going in here shortly \u2014 for now, just come down ' +
-        'to the bar and ask whoever\u2019s at the board.</p>';
+      html += '<p class="muted">LINE details aren\u2019t up yet \u2014 ask at the bar.</p>';
     }
 
     set("join-contact", html);
@@ -1430,10 +1447,10 @@
 
     return '<div class="card submit-success-card">' +
       '<div class="submit-success-icon">\u2713</div>' +
-      '<h2 class="submit-success-title">Result Submitted!</h2>' +
+      '<h2 class="submit-success-title">Result logged</h2>' +
       '<p class="submit-success-summary">' + U.esc(summary.winnerName) + ' defeated ' + U.esc(summary.loserName) + ' (' + U.esc(summary.score) + ')</p>' +
       '<p class="submit-success-meta">' + U.esc(meta.join(' \u00b7 ')) + '</p>' +
-      '<p class="muted tiny" style="max-width:380px;margin:0 auto 22px">Nice one! The result has been written to the Google Sheet. It may take a couple of minutes for Google\u2019s cache to reflect on the standings page.</p>' +
+      '<p class="muted tiny" style="max-width:380px;margin:0 auto 22px">Saved. The tables can take a couple of minutes to update.</p>' +
       '<div class="btn-row"><button type="button" class="btn" id="rf-submit-another">Log another match</button></div>' +
       '</div>';
   }
@@ -1560,7 +1577,7 @@
       ? '<div class="scan-card">' +
         '  <div class="scan-card-info">' +
         '    <h3>\ud83d\udcf8 Scan Machine Screen</h3>' +
-        '    <p>Snap photo(s) of the DARTSLIVE screens (Match Summary and/or Stats page) \u2014 names, winners, and leg averages will be recognized and filled into the form for you.</p>' +
+        '    <p>Photograph the DARTSLIVE screen. Names, winners and averages are filled in for you.</p>' +
         '  </div>' +
         '  <label class="btn scan-upload-btn" id="rf-scan-btn">' +
         '    <span id="rf-scan-label">\ud83d\udcf7 Select 1 or 2 Photos</span>' +
@@ -1661,15 +1678,20 @@
       var code = mode === "league" ? "" : ($("rf-round") ? $("rf-round").value : "");
       wrap.innerHTML = legFieldsHtml(mode, code);
 
+      // Fill the winner dropdowns with the two players first — a select
+      // can only hold a value it has an option for, so restoring the
+      // previously picked winner has to come after this.
+      refreshWinnerOptions();
+
       kept.forEach(function (v, i) {
         var n = i + 1;
         if (!$("rf-g" + n + "-winner")) return;
         $("rf-g" + n + "-game").value = v.game;
+        $("rf-g" + n + "-winner").value = v.winner;
         $("rf-g" + n + "-a").value = v.a;
         $("rf-g" + n + "-b").value = v.b;
       });
 
-      refreshWinnerOptions();
       refreshAvgLabels();
     }
 
@@ -1956,7 +1978,7 @@
           '    </table>' +
           '  </div>' +
           '  <div class="btn-row" style="margin-top:16px">' +
-          '    <button type="button" class="btn" id="rf-scan-accept">Looks good! Populate Form</button>' +
+          '    <button type="button" class="btn" id="rf-scan-accept">Use these</button>' +
           '    <button type="button" class="btn btn-quiet" id="rf-scan-reject">Cancel / Edit by hand</button>' +
           '  </div>' +
           '</div>';
@@ -2051,7 +2073,7 @@
           });
         }
 
-        showMsg("ok", "\u2713 Screen data imported into the form! Verify the fields below, enter the league passcode, and submit.");
+        showMsg("ok", "\u2713 Filled in from the screen. Check the fields, enter the passcode, and submit.");
         var formTop = form.getBoundingClientRect().top + window.pageYOffset - 80;
         window.scrollTo({ top: formTop, behavior: "smooth" });
       }
@@ -2254,8 +2276,8 @@
       };
 
       btn.disabled = true;
-      btn.textContent = "Chucking dart at sheet\u2026";
-      showMsg("pending", "Whispering your score to the Google Sheet across the pub Wi-Fi\u2026 don\u2019t panic.");
+      btn.textContent = "Sending\u2026";
+      showMsg("pending", "Sending your result\u2026");
 
       // 20-second timeout to handle poor pub Wi-Fi gracefully without permanently hanging
       if (window.AbortController) {
@@ -2311,13 +2333,11 @@
           var isTimeout = err && err.name === "AbortError";
           if (isTimeout) {
             showWarn(
-              "\ud83c\udf7a 20 seconds and no answer \u2014 HUB\u2019s Wi-Fi has clearly had one pint too many! " +
-              "The sheet might have actually taken the score before passing out, so please refresh the results to double check before you smash submit again."
+              "No answer after 20 seconds. It may have saved anyway \u2014 check the table before sending again."
             );
           } else {
             showWarn(
-              "\ud83c\udfaf Couldn\u2019t reach the sheet \u2014 HUB\u2019s Wi-Fi is throwing darts in the dark again. " +
-              "Your score might have snuck through anyway, so refresh the results to double check before having another go."
+              "Couldn\u2019t reach the sheet. It may have saved anyway \u2014 check the table before sending again."
             );
           }
         });
@@ -2587,7 +2607,7 @@
     {
       value: "blur",
       title: "That's okay, but blur my face",
-      blurb: "Happy to be in the photos, just keep me unidentifiable. Witness protection vibes."
+      blurb: "Happy to be in the photos, just keep me unidentifiable."
     },
     {
       value: "none",
@@ -2682,11 +2702,8 @@
   function signupSuccessCardHtml() {
     return '<div class="card card-accent-good">' +
       '<h3 class="accent-good">You\u2019re on the list</h3>' +
-      '<p>That\u2019s gone through. We\u2019ll be in touch about the next season \u2014 ' +
-      'probably on LINE, probably at an unreasonable hour.</p>' +
-      '<p class="muted tiny">In the meantime, come down to the HUB and throw some darts. ' +
-      'It\u2019s the fastest way to get to know everyone, and the only way to find out ' +
-      'which of us to avoid on a doubles leg.</p>' +
+      '<p>That\u2019s gone through. We\u2019ll be in touch about the next season \u2014 usually on LINE, usually at an unreasonable hour.</p>' +
+      '<p class="muted tiny">In the meantime, come down to the HUB and throw some darts.</p>' +
       '<div class="btn-row">' +
       '<a class="btn btn-quiet" href="join.html">How to find us</a>' +
       '<a class="btn btn-quiet" href="index.html">Back to the home page</a>' +

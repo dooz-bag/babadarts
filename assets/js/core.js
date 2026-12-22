@@ -12,7 +12,7 @@
 
   D.util = {
     num: function (v, dp) {
-      if (v === null || v === undefined || isNaN(v)) return "–";
+      if (v === null || v === undefined || v === "" || typeof v === "boolean" || isNaN(v)) return "–";
       return Number(v).toFixed(dp === undefined ? 2 : dp);
     },
     signed: function (v) {
@@ -53,7 +53,7 @@
     esc: function (s) {
       return String(s === undefined || s === null ? "" : s)
         .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     },
     // Deterministic colour per player so avatars stay the same every visit
     colourFor: function (key) {
@@ -62,6 +62,22 @@
       for (var i = 0; i < String(key).length; i++) h = (h * 31 + String(key).charCodeAt(i)) % 9973;
       return palette[h % palette.length];
     }
+  };
+
+  /* ------------------------------------------------------ "my player" star ---
+     One player can be marked as yours — a small star next to their name in
+     every table. It lives in this browser's localStorage only: no account,
+     nothing sent anywhere. Tapping the star again clears it. */
+  var STAR_KEY = "datsu.myplayer.v1";
+  D.starredId = function () {
+    try { return window.localStorage.getItem(STAR_KEY) || ""; } catch (e) { return ""; }
+  };
+  D.isStarred = function (pid) { return !!pid && D.starredId() === String(pid); };
+  D.setStarred = function (pid) {
+    try {
+      if (pid) window.localStorage.setItem(STAR_KEY, String(pid));
+      else window.localStorage.removeItem(STAR_KEY);
+    } catch (e) {}
   };
 
   /* ------------------------------------------------------- leg ceiling --- */
@@ -212,7 +228,9 @@
     var forfeitedPlayers = active.filter(function (p) { return D.isPlayerForfeited(p.id); });
 
     forfeitedPlayers.forEach(function (fp) {
-      var groupPeers = active.filter(function (p) { return p.id !== fp.id && p.group === fp.group; });
+      var groupPeers = active.filter(function (p) {
+        return p.id !== fp.id && p.group === fp.group && !D.isPlayerWithdrawn(p.id);
+      });
       groupPeers.forEach(function (peer) {
         var already = list.some(function (m) {
           return (m.a === fp.id && m.b === peer.id) || (m.a === peer.id && m.b === fp.id);
@@ -244,6 +262,28 @@
   D.allMatchesEver = function () {
     return (D.matches || []).concat(D.history || []).sort(function (x, y) {
       return x.date < y.date ? 1 : x.date > y.date ? -1 : 0;
+    });
+  };
+
+  /* Every opponent a player has ever faced, across every competition.
+     Returns [{ opponent, played, won, lost, last }] sorted by games played,
+     for the head-to-head strip in the player popup. */
+  D.headToHead = function (pid) {
+    var map = {};
+    D.allMatchesEver().forEach(function (m) {
+      if (m.isUnplayedForfeit) return;
+      if (m.a !== pid && m.b !== pid) return;
+      var oppId = m.a === pid ? m.b : m.a;
+      var s = D.legScore(m);
+      var mine = m.a === pid ? s.a : s.b;
+      var theirs = m.a === pid ? s.b : s.a;
+      var e = map[oppId] || (map[oppId] = { opponent: D.player(oppId), played: 0, won: 0, lost: 0, last: "" });
+      e.played++;
+      if (mine > theirs) e.won++; else e.lost++;
+      if (m.date && (!e.last || m.date > e.last)) e.last = m.date;
+    });
+    return Object.keys(map).map(function (k) { return map[k]; }).sort(function (x, y) {
+      return y.played - x.played || (x.opponent.name || "").localeCompare(y.opponent.name || "");
     });
   };
 
@@ -299,6 +339,10 @@
 
     matches.forEach(function (m) {
       if (m.a !== pid && m.b !== pid) return;
+      // Auto-generated forfeit lines (no legs, no scores) are placeholders, not
+      // results. The league counts a win only when a game was actually played:
+      // a submitted 2-0 forfeit still counts, an unplayed 0-0 does not.
+      if (m.isUnplayedForfeit) return;
       var isA = m.a === pid;
       var s = D.legScore(m);
       var mine = isA ? s.a : s.b;
@@ -358,6 +402,13 @@
     return computeStats(pid, D.sortedMatches());
   };
 
+  // League + playoffs for this season, combined. Used by the live page's
+  // "stats this season" tape so a finalist's numbers include their knockout
+  // run; the league table itself stays league-only.
+  D.statsForSeasonAll = function (pid) {
+    return computeStats(pid, D.seasonMatchesEver());
+  };
+
   // Same numbers, but across every match this player has ever played —
   // this season plus whatever's in data/history.js (or a History sheet).
   D.careerStatsFor = function (pid) {
@@ -392,9 +443,12 @@
   D.playerMatches = function (pid, careerMode) {
     var player = D.player(pid);
     var pool = careerMode ? D.allMatchesEver() : D.seasonMatchesEver();
-    var matches = pool.filter(function (m) { return m.a === pid || m.b === pid; });
+    var matches = pool.filter(function (m) {
+      return (m.a === pid || m.b === pid) && !m.isUnplayedForfeit;
+    });
     var playedIds = {};
     var legsFor = 0, legsAgainst = 0, won = 0, lost = 0;
+    var leagueLegsFor = 0, leagueLegsAgainst = 0;
     // League and playoff records are counted separately: the league record
     // is what the table shows, so folding knockout results into it would
     // make the two disagree.
@@ -431,7 +485,10 @@
       var isPlayoff = !!badge.tier || /playoff/.test(String(m.competition || "").toLowerCase());
 
       if (isPlayoff) { if (win) playoffWon++; else playoffLost++; }
-      else { if (win) leagueWon++; else leagueLost++; }
+      else {
+        if (win) leagueWon++; else leagueLost++;
+        leagueLegsFor += mine; leagueLegsAgainst += theirs;
+      }
 
       return {
         opponent: D.player(oppId),
@@ -473,6 +530,7 @@
       record: {
         won: won, lost: lost, legsFor: legsFor, legsAgainst: legsAgainst, played: completed.length,
         leagueWon: leagueWon, leagueLost: leagueLost,
+        leagueLegsFor: leagueLegsFor, leagueLegsAgainst: leagueLegsAgainst,
         playoffWon: playoffWon, playoffLost: playoffLost
       }
     };
@@ -585,6 +643,24 @@
       else if (couldOutrankMe < playoffSpots) r.outlook = "in";
       else if (definitelyAboveMe >= playoffSpots) r.outlook = "out";
       else r.outlook = "hunt";
+    });
+
+    // What each player needs, in the plainest sentence possible: the fewest
+    // wins that locks a playoff spot even if every rival wins everything
+    // else — so it's a guarantee, not a prediction.
+    rows.forEach(function (r) {
+      if (r.outlook === "bye" || r.outlook === "in") { r.need = "In"; return; }
+      if (r.outlook === "out") { r.need = "Out"; return; }
+      for (var w = 1; w <= r.remaining; w++) {
+        var target = r.won + w;
+        var above = 0;
+        competingRows.forEach(function (o) {
+          if (o === r) return;
+          if (o.maxWins > target || (o.maxWins === target && o.pos < r.pos)) above++;
+        });
+        if (above < playoffSpots) { r.need = "Win " + w + " of " + r.remaining; return; }
+      }
+      r.need = "Needs help";
     });
 
     return rows;
@@ -1652,25 +1728,32 @@
      and the bracket codes ("QF", "SF", "F", "R1", "R16"), in any case, with
      or without spaces or hyphens. Returns "" for a regular-season row. */
   function normaliseRound(raw) {
-    var s = String(raw || "").trim().toLowerCase().replace(/[\s_-]+/g, "");
+    if (!String(raw || "").trim()) return "";
+    // One normaliser, not two: D.roundKey already knows "Finals",
+    // "Round of 16", "semis" and friends. Anything it can't place is a
+    // regular-season row, not a bogus playoff round.
+    var key = D.roundKey(raw);
+    return /^(R\d+|QF|SF|F)$/.test(key) ? key : "";
+  }
+
+  /* Dates should be YYYY-MM-DD, but Sheets loves reformatting a cell the
+     moment you stop looking. Accepts 2026/12/23, 23/12/2026 (day first —
+     this is a Tokyo league) and "23 Dec 2026", always returning YYYY-MM-DD. */
+  function normaliseDate(raw) {
+    var s = String(raw || "").trim();
     if (!s) return "";
-    if (/^(f|fn|final)$/.test(s)) return "F";
-    if (/^(sf|semi|semifinal|semifinals)$/.test(s)) return "SF";
-    if (/^(qf|quarter|quarterfinal|quarterfinals)$/.test(s)) return "QF";
-    var m = s.match(/^(?:r|round)(\d+)$/);
-    if (m) {
-      var n = parseInt(m[1], 10);
-      if (n === 1) return "R1";
-      if (n === 2) return "R2";
-      if (n === 4) return "QF";
-      if (n === 8) return "SF";
-      if (n === 16) return "R16";
-      if (n === 32) return "R32";
-      if (n === 64) return "R64";
-      return "R" + n;
+    function p(n) { return (n.length === 1 ? "0" + n : n); }
+    var m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);
+    if (m) return m[1] + "-" + p(m[2]) + "-" + p(m[3]);
+    m = s.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/);
+    if (m) return m[3] + "-" + p(m[2]) + "-" + p(m[1]);
+    if (/[a-z]/i.test(s)) {
+      var d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        return d.getFullYear() + "-" + p(String(d.getMonth() + 1)) + "-" + p(String(d.getDate()));
+      }
     }
-    if (/^(r1|roundone|firstround)$/.test(s)) return "R1";
-    return "";
+    return s;
   }
 
   // Shared by the Matches tab and the History tab.
@@ -1691,18 +1774,31 @@
         });
       }
       return {
-        date: r.date, group: (r.group || "").toUpperCase(),
+        date: normaliseDate(r.date), group: (r.group || "").toUpperCase(),
         competition: (r.competition || r.season || r.comp || "").trim(),
         round: normaliseRound(r.round || r.stage),
-        a: r.playera || r.a, b: r.playerb || r.b, legs: legs
+        a: String(r.playera || r.a || "").trim().toLowerCase(),
+        b: String(r.playerb || r.b || "").trim().toLowerCase(),
+        legs: legs
       };
     }).filter(function (m) { return m.a && m.b && m.legs.length; });
   }
 
+  /* Every sheet fetch gives up after 8 seconds. Without this a stuck
+     request leaves the whole page blank instead of falling back to the
+     saved data. */
   function get(url) {
-    return fetch(url, { cache: "no-store" }).then(function (r) {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000) : null;
+    function done() { if (timer) clearTimeout(timer); }
+    return fetch(url, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined }).then(function (r) {
+      done();
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.text();
+    }).catch(function (err) {
+      done();
+      if (err && err.name === "AbortError") throw new Error("Timed out after 8s");
+      throw err;
     });
   }
 
@@ -1713,7 +1809,9 @@
       .then(function (res) {
         var pl = toObjects(parseCsv(res[0]));
         var mt = toObjects(parseCsv(res[1]));
-        if (!pl.length || !mt.length) throw new Error("Sheet looks empty");
+        // An empty Matches tab is fine (season not started) — only an empty
+        // Players tab means the sheet is actually broken.
+        if (!pl.length) throw new Error("Sheet looks empty");
 
         var localForfeited = {};
         var localWithdrawn = {};
@@ -1728,19 +1826,20 @@
             isForfeit = parseBool(r.forfeited, false);
           } else if (r.forfeit !== undefined && r.forfeit !== null && String(r.forfeit).trim() !== "") {
             isForfeit = parseBool(r.forfeit, false);
-          } else if (localForfeited[r.id]) {
+          } else if (localForfeited[pid]) {
             isForfeit = true;
           }
 
           var isWithdrawn = false;
           if (r.withdrawn !== undefined && r.withdrawn !== null && String(r.withdrawn).trim() !== "") {
             isWithdrawn = parseBool(r.withdrawn, false);
-          } else if (localWithdrawn[r.id]) {
+          } else if (localWithdrawn[pid]) {
             isWithdrawn = true;
           }
 
+          var pid = String(r.id || "").trim().toLowerCase();
           return {
-            id: r.id, name: r.name || r.id, dartslive: r.dartslive || "",
+            id: pid, name: r.name || r.id, dartslive: r.dartslive || "",
             country: r.country || "", flag: r.flag || "", group: (r.group || "A").toUpperCase(),
             avatar: r.avatar || "", active: parseBool(r.active, true),
             forfeited: isForfeit,
@@ -1822,7 +1921,13 @@
   /* Every photo we know about, newest first. Local entries and sheet rows
      are the same shape, so callers don't care which they got. */
   D.allPhotos = function () {
-    var list = (D.photos && D.photos.length ? D.photos : (D.config.photos && D.config.photos.home) || [])
+    // Once the Photos tab has loaded, it is the whole truth — an empty
+    // (all-pending) sheet means "no photos yet", not "go and show the old
+    // local bar photos". The local list is only the fallback when the
+    // sheet couldn't be reached or isn't configured.
+    var list = (D.photosSource === "sheet"
+      ? (D.photos || [])
+      : (D.photos && D.photos.length ? D.photos : (D.config.photos && D.config.photos.home) || []))
       .slice();
     return list.sort(function (x, y) {
       if (x.date && y.date && x.date !== y.date) return x.date < y.date ? 1 : -1;

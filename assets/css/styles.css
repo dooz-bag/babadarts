@@ -18,10 +18,11 @@
   /* --- Text ----------------------------------------------------------- */
   --text:  #e4e6e8;
   --muted: #949aa2;
-  --dim:   #6d737b;
+  --dim:   #858c95;   /* 5.3:1 on --ink, 4.7:1 on cards (was #6d737b, 3.7:1) */
 
   /* --- Accents. Still moody, but with a bit more life in them now. ---- */
   --accent:      #c65c50;   /* dartboard red   */
+  --accent-btn:  #b85047;   /* same red, darker: keeps white button text at 4.9:1 */
   --accent-cool: #4f96a0;   /* slate teal      */
   --accent-warm: #c99a44;   /* brass           */
   --accent-good: #5da868;   /* muted green     */
@@ -210,13 +211,13 @@ h4 { font-size: 1.05rem; }
   letter-spacing: 0.04em;
   padding: 11px 20px;
   border-radius: var(--radius);
-  border: 1px solid var(--accent);
-  background: var(--accent);
+  border: 1px solid var(--accent-btn);
+  background: var(--accent-btn);
   color: #fff;
   cursor: pointer;
   transition: background .15s ease, border-color .15s ease;
 }
-.btn:hover { background: #c4625a; border-color: #c4625a; color: #fff; text-decoration: none; }
+.btn:hover { background: #a9483e; border-color: #a9483e; color: #fff; text-decoration: none; }
 .btn-quiet { background: transparent; border-color: var(--line-2); color: var(--text); }
 .btn-quiet:hover { background: var(--panel-2); border-color: var(--muted); color: var(--text); }
 .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
@@ -1666,6 +1667,8 @@ body.lightbox-locked { overflow: hidden; }
   margin-bottom: 0;
 }
 .field .consent-option:hover { border-color: var(--line); background: var(--panel); }
+/* ...but hovering a chosen option keeps its green selected look */
+.field .consent-option:not(:has(input:checked)):hover { border-color: var(--line); background: var(--panel); }
 .field .consent-option input {
   width: auto;
   margin: 3px 0 0;
@@ -2094,3 +2097,132 @@ body.lightbox-locked { overflow: hidden; }
   background: rgba(93, 168, 104, 0.15);
   border-color: var(--accent-good);
 }
+
+/* ===========================================================================
+   BITS ADDED FOR THE LEAGUE TABLE + PLAYER POPUP
+   =========================================================================== */
+
+/* ----------------------------------------------------- live-data banner ---
+   Shown when the Google Sheet couldn't be reached and the page fell back to
+   the saved data files (showDataBanner() in app.js). One quiet line. */
+.data-banner {
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--accent-warm);
+  color: var(--muted);
+  font-size: 0.84rem;
+  padding: 8px 0;
+}
+.data-banner .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.data-banner-btn {
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.data-banner-btn:hover { border-color: var(--muted); }
+
+/* ------------------------------------------------------- form (last 5) ---
+   Small dots, newest first. */
+.form-marks { display: inline-flex; gap: 5px; align-items: center; }
+.form-mark { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+.form-mark.is-w { background: var(--accent-good); opacity: 0.8; }
+.form-mark.is-l { background: #b0564e; opacity: 0.55; }
+
+/* "Needs" column on the league table. */
+td.needs { white-space: nowrap; color: var(--muted); font-size: 0.88rem; }
+
+/* --------------------------------------------------------- head to head ---
+   The all-competitions mini table at the bottom of the player popup. */
+.h2h-list { display: flex; flex-direction: column; margin-bottom: 10px; }
+.h2h-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.h2h-row:last-child { border-bottom: 0; }
+.h2h-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h2h-rec { font-family: var(--font-mono); font-weight: 600; }
+.h2h-rec.is-up { color: var(--accent-good); }
+.h2h-rec.is-down { color: #b0564e; }
+.glimpse-profile-link {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 0.82rem;
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(198, 92, 80, 0.4);
+}
+.glimpse-profile-link:hover { border-bottom-color: var(--accent); }
+
+/* Jumping to players.html#p-<id> from a shared link: light the card up
+   (the class is added by app.js once the cards have rendered) */
+#player-grid-section .card.is-target {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* ---------------------------------------------------- "my player" star ---
+   One player can be starred as yours (stored in localStorage). Gold star
+   beside the name in tables, a quiet gold edge on the row / card. */
+.star-mark { color: var(--accent-gold); font-size: 0.86em; line-height: 1; }
+tr.is-starred > td { background: rgba(214, 177, 58, 0.07); }
+tr.is-starred > td:first-child { box-shadow: inset 3px 0 0 var(--accent-gold); }
+.result-row .nm.is-starred { color: var(--accent-gold); }
+.player-tile { position: relative; }
+.player-tile.is-starred { border-color: rgba(214, 177, 58, 0.5); }
+
+.star-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--dim);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.star-btn:hover { color: var(--accent-gold); border-color: var(--accent-gold); }
+.star-btn.is-on { color: var(--accent-gold); border-color: rgba(214, 177, 58, 0.55); background: rgba(214, 177, 58, 0.1); }
+.star-btn:focus-visible { outline: 2px solid var(--accent-cool); outline-offset: 2px; }
+
+/* The same star, sitting in the player popup header */
+.glimpse-star {
+  margin-left: auto;
+  align-self: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.glimpse-star:hover { color: var(--accent-gold); border-color: var(--accent-gold); }
+.glimpse-star.is-on { color: var(--accent-gold); border-color: rgba(214, 177, 58, 0.55); background: rgba(214, 177, 58, 0.1); }
+.glimpse-star:focus-visible { outline: 2px solid var(--accent-cool); outline-offset: 2px; }
+

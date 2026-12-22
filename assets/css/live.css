@@ -1,0 +1,354 @@
+/* ===========================================================================
+   DATSU — LIVE PAGE (final night poster)
+   ---------------------------------------------------------------------------
+   Only loaded by live.html. Everything is prefixed .live- so nothing here can
+   drift into the rest of the site; all colours come from :root in styles.css.
+   =========================================================================== */
+
+body.live-page { background: #101216; }
+
+.live-shell {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 22px 20px 64px;
+}
+
+/* ------------------------------------------------------------- THE POSTER --- */
+
+.live-poster {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: clamp(26px, 5vw, 52px) clamp(16px, 4vw, 44px) clamp(20px, 3.4vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: center;
+  background:
+    radial-gradient(ellipse 75% 62% at 50% -12%, rgba(214, 177, 58, 0.20), transparent 70%),
+    radial-gradient(ellipse 52% 46% at 8% 108%, rgba(198, 92, 80, 0.24), transparent 66%),
+    radial-gradient(ellipse 52% 46% at 92% 108%, rgba(79, 150, 160, 0.22), transparent 66%),
+    linear-gradient(180deg, #191c21 0%, #14161a 100%);
+}
+
+/* Two soft arena spotlight beams falling onto the board */
+.live-poster-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.035) 50%, transparent 58%),
+    linear-gradient(75deg, transparent 42%, rgba(255, 255, 255, 0.028) 50%, transparent 58%);
+  mask-image: linear-gradient(180deg, #000 0%, transparent 78%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 78%);
+}
+
+/* Thin gold rule top and bottom — the poster's border line */
+.live-poster::before,
+.live-poster::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--accent-gold) 22%, #f0d98a 50%, var(--accent-gold) 78%, transparent);
+  opacity: 0.75;
+}
+.live-poster::before { top: 0; }
+.live-poster::after { bottom: 0; opacity: 0.35; }
+
+.live-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 0 12px;
+  font-family: var(--font-head);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+}
+.live-kicker span { white-space: nowrap; }
+.live-kicker i {
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  transform: rotate(45deg);
+  opacity: 0.65;
+  flex: none;
+}
+.live-kicker span:last-child { color: var(--muted); }
+
+.live-headline {
+  margin: 0 auto 6px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: clamp(2.5rem, 8vw, 5rem);
+  line-height: 0.92;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text);
+  text-shadow: 0 0 42px rgba(214, 177, 58, 0.20);
+  overflow-wrap: anywhere;
+}
+
+.live-sub {
+  margin: 0 auto;
+  max-width: 44ch;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+/* --------------------------------------------------------------- THE BOUT --- */
+
+.live-bout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(6px, 2vw, 22px);
+  max-width: 820px;
+  margin: 22px auto 4px;
+}
+.live-bout:empty { display: none; }
+
+.live-corner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.live-corner-flag { font-size: clamp(1.1rem, 2.6vw, 1.5rem); line-height: 1.2; }
+.live-corner-name {
+  max-width: 100%;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: clamp(1.55rem, 4.4vw, 2.7rem);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-corner-seed {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.live-corner-bar {
+  width: clamp(36px, 7vw, 72px);
+  height: 3px;
+  margin-top: 7px;
+  border-radius: 2px;
+  opacity: 0.9;
+}
+.live-corner.is-red .live-corner-bar { background: var(--accent); }
+.live-corner.is-blue .live-corner-bar { background: var(--accent-cool); }
+
+.live-vs {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: clamp(0.95rem, 2.4vw, 1.35rem);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+  opacity: 0.9;
+}
+
+.live-status-row { margin-top: 16px; display: flex; justify-content: center; }
+.live-status-row:empty { display: none; }
+
+/* A slimmer, pill-like badge than the one in the page headers */
+.live-status-row .status-badge {
+  padding: 7px 16px;
+  gap: 10px;
+  background: rgba(16, 18, 22, 0.55);
+  border-radius: 999px;
+}
+.live-status-row .status-badge .status-text { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.live-status-row .status-badge .status-text strong {
+  display: inline;
+  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.live-status-row .status-badge .status-text span { font-size: 0.78rem; }
+.live-status-row .status-badge .status-dot { width: 8px; height: 8px; }
+
+/* The status dot pulse while we're on air */
+.status-badge.is-live .status-dot { animation: livePulse 1.6s ease-in-out infinite; }
+@keyframes livePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.45; transform: scale(0.82); }
+}
+
+/* -------------------------------------------------------------- THE STAGE --- */
+
+.live-cinema { margin-top: 22px; }
+
+.live-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0c0e11;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px rgba(214, 177, 58, 0.10),
+    0 40px 80px -40px rgba(0, 0, 0, 0.95);
+}
+.live-stage iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* What sits in the stage before anything is playing */
+.live-offair {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 44%, rgba(214, 177, 58, 0.10), transparent 60%),
+    radial-gradient(circle at 50% 50%, #17191e 0%, #101216 78%);
+}
+.live-offair-art { width: clamp(56px, 9vw, 92px); opacity: 0.85; margin-bottom: 2px; }
+.live-offair-art svg { width: 100%; height: auto; }
+.live-offair-title {
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: clamp(1.15rem, 3.2vw, 1.7rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.live-offair .live-offair-sub { max-width: 44ch; color: var(--muted); font-size: 0.86rem; margin: 0; }
+.live-offair .eyebrow { margin-bottom: 0; }
+
+/* The big ticking clock before the first dart */
+.live-count {
+  font-family: var(--font-mono);
+  font-size: clamp(1.9rem, 6.4vw, 3.4rem);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--accent-gold);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 30px rgba(214, 177, 58, 0.25);
+}
+
+/* --------------------------------------------------------------- THE TAPE --- */
+
+.live-tape {
+  margin-top: 26px;
+  padding: 6px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #17191e 0%, #14161a 100%);
+}
+.live-tape:empty { display: none; }
+
+.live-tape-head {
+  margin: 10px 0 2px;
+  text-align: center;
+  font-family: var(--font-head);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+}
+
+.tape-row-names { border-bottom: 1px solid var(--line-2); padding-bottom: 8px; }
+.tape-name {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: clamp(1rem, 2.2vw, 1.25rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tape-name.is-left { text-align: right; color: var(--accent); }
+.tape-name.is-right { text-align: left; color: var(--accent-cool); }
+
+.tape-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 190px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.tape-row:last-child { border-bottom: 0; }
+
+.tape-val {
+  font-family: var(--font-mono);
+  font-size: 0.98rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tape-val.is-left { text-align: right; }
+.tape-val.is-right { text-align: left; }
+.tape-val.is-better { color: var(--accent-gold); font-weight: 600; }
+
+.tape-label {
+  text-align: center;
+  font-family: var(--font-head);
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dim);
+  line-height: 1.25;
+}
+
+/* -------------------------------------------------------------------- FOOT --- */
+
+.live-foot {
+  margin: 26px 0 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--dim);
+}
+.live-foot a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line-2); }
+.live-foot a:hover { color: var(--text); border-bottom-color: var(--muted); }
+.live-foot span { margin: 0 8px; opacity: 0.5; }
+
+/* ------------------------------------------------------------ RESPONSIVE --- */
+
+@media (max-width: 640px) {
+  .live-shell { padding: 14px 14px 48px; }
+  .live-bout { gap: 4px; margin-top: 16px; }
+  .live-corner-name { font-size: clamp(1.25rem, 7vw, 1.9rem); }
+  .tape-row { grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); }
+  .tape-label { font-size: 0.62rem; letter-spacing: 0.12em; }
+  .tape-val { font-size: 0.86rem; }
+  .live-tape { padding: 4px 10px; }
+  .live-offair { padding: 14px; gap: 5px; }
+  .live-offair-sub { font-size: 0.76rem; }
+}
+
+/* ------------------------------------------------------------------ MOTION --- */
+
+@media (prefers-reduced-motion: reduce) {
+  .status-badge.is-live .status-dot { animation: none; }
+}
